@@ -1,0 +1,22 @@
+# 텍스트 파일의 줄바꿈을 LF로 통일한다.
+# 각자의 core.autocrlf 설정과 관계없이 저장소와 체크아웃 결과가 모두 LF가 된다.
+* text=auto eol=lf
+
+# Windows 배치 파일은 CRLF여야 cmd.exe가 제대로 실행한다 (예: backend/gradlew.bat).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 바이너리 파일은 줄바꿈 변환과 텍스트 diff에서 제외한다.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.pdf   binary
+*.zip   binary
+*.jar   binary
+*.keras binary
+*.h5    binary
+*.pkl   binary
+*.woff  binary
+*.woff2 binary
