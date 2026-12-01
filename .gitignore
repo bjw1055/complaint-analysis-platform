@@ -1,0 +1,11 @@
+.env
+**/build/
+**/target/
+**/.gradle/
+**/node_modules/
+**/__pycache__/
+**/.venv/
+.idea/
+.vscode/
+*.iml
+.DS_Store

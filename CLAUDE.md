@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+민원 분석 플랫폼: 한국어 민원 텍스트를 BiLSTM으로 분야 분류하고 LDA·KMeans로 이슈를 분석하는 웹 서비스. 기간은 2026-12-14까지.
+
+**개발 방식: 모듈러 모놀리스로 먼저 완성하고, 시간이 남으면 MSA로 단계적 전환한다.**
+최종 목표 구조는 `docs/design/target-architecture.png`(MSA)지만, 지금 단계에서는 게이트웨이·서비스 분리·Kafka를 만들지 않는다.
+
+## 먼저 읽을 문서
+
+1. `docs/DEV_GUIDE.md`: 단계별 진행 순서와 단계별 확인 방법 (지금 어느 단계인지 여기서 확인)
+2. `docs/design/API_SPEC.md`, `docs/design/DB_SCHEMA.md`: 엔드포인트, 테이블
+3. `docs/design/MSA_MIGRATION.md`: 나중에 MSA로 나눌 때의 순서 (지금은 참고만)
+
+## 현재 구조 (3개 실행 단위)
+
+| 폴더 | 기술 | 포트 | 역할 |
+| --- | --- | --- | --- |
+| `backend/` | Spring Boot (Java 21), 모듈러 모놀리스 | 8080 | 회원·인증(JWT), 민원, 분석 작업, 대시보드 |
+| `model-service/` | FastAPI (Python 3.11, TensorFlow) | 8000 | BiLSTM 분류, LDA 토픽, KMeans 군집 |
+| `frontend/` | React (Vite) | 5173 (개발) | 민원 등록, 목록·상세, 대시보드 |
+
+DB: MySQL 8 하나, database 1개(`complaint_platform`). docker-compose로 실행.
+
+## 반드시 지킬 규칙 (나중에 MSA로 나누기 위한 것)
+
+- backend는 모듈별 패키지로 나눈다: `user`, `complaint`, `analysis`, `common`.
+- 다른 모듈의 Repository·Entity를 직접 쓰지 않는다. 다른 모듈은 그 모듈이 공개한 Service 인터페이스로만 호출한다.
+- 테이블은 모듈이 소유한다(users = user, complaints·analysis_jobs = complaint/analysis). 모듈을 넘는 FK와 JOIN은 금지하고 `user_id` 값만 저장한다.
+- 모델 추론과 텍스트 전처리는 `model-service`(Python)에만 둔다. Spring에서 다시 구현하지 않는다.
+- model-service는 무상태다. 결과 저장은 backend가 한다.
+- 분류 호출이 실패해도 민원 등록은 성공해야 한다 (`RECEIVED` → `CLASSIFIED` 또는 `FAILED`). 호출에는 타임아웃을 건다.
+- 테이블은 Flyway 마이그레이션으로 만든다. `db/init.sql`은 DB와 계정만 만든다.
+- 비밀번호·JWT 키는 `.env`에만 둔다. `.env`는 커밋하지 않는다.
+
+## 확정된 결정
+
+- 딥러닝: TensorFlow/Keras (교재 7장 BiLSTM 기반). 서빙 이미지는 `tensorflow-cpu`.
+- 학습 데이터: 교재 120다산콜재단 데이터(2,645건, 3개 분야)로 먼저 학습. 과적합이 크면 AI Hub 「민원 업무 자동화 인공지능 언어 데이터」로 교체.
+- DB: MySQL 8 (MariaDB 아님).
+
+## 작업 방식
+
+- 한 번에 DEV_GUIDE의 한 단계만 진행하고, 단계의 "확인"을 통과하면 커밋한다.
+- 큰 변경 전에는 계획을 먼저 보여주고 승인받는다.
+- 결정이 필요한 사항(라이브러리 선택, 구조 변경)은 임의로 정하지 말고 먼저 묻는다.
+
+## 자주 쓰는 명령
+
+```bash
+cp .env.example .env          # 최초 1회
+docker compose up -d mysql    # DB 기동
+docker compose down -v        # DB 초기화 (init.sql 재적용)
+```
