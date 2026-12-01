@@ -31,6 +31,40 @@
 
 ## 요청·응답 예시
 
+### POST /api/auth/signup
+
+```json
+// 요청
+{ "email": "user@example.com", "password": "password1234", "name": "홍길동" }
+
+// 응답 201
+{ "id": 1, "email": "user@example.com", "name": "홍길동", "role": "USER", "createdAt": "2026-12-01T09:12:00" }
+```
+
+- 이메일은 소문자로 바꿔서 저장한다. 비밀번호는 8~64자(72바이트 이하), 이름은 1~50자.
+- 이미 가입된 이메일이면 409 `DUPLICATE_EMAIL`, 입력값이 틀리면 400 `INVALID_INPUT`.
+
+### POST /api/auth/login
+
+```json
+// 요청
+{ "email": "user@example.com", "password": "password1234" }
+
+// 응답 200
+{ "accessToken": "eyJ...", "tokenType": "Bearer", "expiresIn": 3600 }
+```
+
+- 이메일이 없거나 비밀번호가 틀리면 둘 다 401 `INVALID_CREDENTIALS`다 (어느 쪽인지 알려주지 않는다).
+- 토큰: HS256, 클레임 `sub` = user_id, `role` = `USER`/`ADMIN`, 유효 기간 1시간(`expiresIn`, 초). 재발급(refresh)은 없으므로 만료되면 다시 로그인한다.
+- 이후 요청에는 `Authorization: Bearer <accessToken>` 헤더를 붙인다.
+
+### GET /api/users/me
+
+```json
+// 응답 200
+{ "id": 1, "email": "user@example.com", "name": "홍길동", "role": "USER", "createdAt": "2026-12-01T09:12:00" }
+```
+
 ### POST /api/complaints
 
 ```json
@@ -64,3 +98,33 @@
 ```
 
 `type`은 `TOPIC`(LDA) 또는 `CLUSTER`(KMeans, `params.k` 사용).
+
+## 에러 응답 (backend 공통)
+
+모든 에러는 같은 형식이다. frontend는 `code`로 분기하고 `message`는 그대로 보여준다.
+
+```json
+// 예: 409
+{ "code": "DUPLICATE_EMAIL", "message": "이미 가입된 이메일입니다." }
+
+// 400 입력 검증 실패에는 fieldErrors가 붙는다
+{
+  "code": "INVALID_INPUT",
+  "message": "입력값이 올바르지 않습니다.",
+  "fieldErrors": [ { "field": "email", "message": "이메일 형식이 올바르지 않습니다." } ]
+}
+```
+
+| 상태 | code | 상황 |
+| --- | --- | --- |
+| 400 | `INVALID_INPUT` | 입력 검증 실패, 요청 본문이 JSON이 아님 |
+| 400 | `PASSWORD_TOO_LONG` | 비밀번호가 72바이트 초과 |
+| 401 | `UNAUTHORIZED` | 토큰 없음 |
+| 401 | `INVALID_TOKEN` | 토큰 위조·만료 → 다시 로그인 |
+| 401 | `INVALID_CREDENTIALS` | 로그인 실패 |
+| 403 | `FORBIDDEN` | 권한 없음 |
+| 404 | `USER_NOT_FOUND` | 사용자 없음 |
+| 409 | `DUPLICATE_EMAIL` | 이메일 중복 |
+| 500 | `INTERNAL_ERROR` | 서버 오류 |
+
+404(없는 경로)·405(지원하지 않는 메서드)처럼 Spring이 직접 내는 에러는 `code`에 HTTP 상태 이름(`NOT_FOUND` 등)이 들어간다.

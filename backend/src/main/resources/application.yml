@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: complaint-platform-backend
+  config:
+    # 로컬 실행 시 레포 루트의 .env(DB_PASSWORD, JWT_SECRET)를 읽는다.
+    # 실행 위치가 backend/ 이든 레포 루트든 찾도록 두 경로를 적는다. 도커에서는 환경변수가 우선한다.
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://localhost:3307/complaint_platform
+    username: app_svc
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      # 테이블은 Flyway만 만든다. 엔티티와 스키마가 어긋나면 기동할 때 실패한다.
+      ddl-auto: validate
+    open-in-view: false
+
+jwt:
+  secret: ${JWT_SECRET}
+  access-token-validity: 1h

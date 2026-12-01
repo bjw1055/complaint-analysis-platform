@@ -1,0 +1,36 @@
+# DEV_GUIDE 2단계 확인용 (IntelliJ HTTP Client). backend를 실행한 뒤 위에서부터 차례로 실행한다.
+# 같은 이메일로 다시 실행하면 1번은 409 DUPLICATE_EMAIL이 정상이다.
+
+### 1. 회원가입 → 201
+POST http://localhost:8080/api/auth/signup
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password1234",
+  "name": "테스트"
+}
+
+### 2. 로그인 → 200, 받은 토큰을 accessToken 변수에 저장
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password1234"
+}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+%}
+
+### 3. 내 정보 → 200
+GET http://localhost:8080/api/users/me
+Authorization: Bearer {{accessToken}}
+
+### 4. 토큰 없이 → 401 UNAUTHORIZED
+GET http://localhost:8080/api/users/me
+
+### 5. 위조 토큰 → 401 INVALID_TOKEN
+GET http://localhost:8080/api/users/me
+Authorization: Bearer abc.def.ghi
