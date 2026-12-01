@@ -18,7 +18,10 @@
 
 1. GitHub에 레포(`complaint-analysis-platform`)를 만들고 클론한다.
 2. 이 패키지의 파일을 레포 루트에 복사하고 첫 커밋을 한다.
-3. `cp .env.example .env` 후 비밀번호를 정한다. `.env`의 `DB_PASSWORD`를 바꾸면 `db/init.sql`의 `change-me`도 같은 값으로 바꾼다.
+3. `cp .env.example .env` 후 `.env`의 세 값을 자기만의 무작위 값으로 바꾼다. 예시 값(`change-me` 등)은 레포에 그대로 있으므로 쓰지 않는다.
+   - `JWT_SECRET`은 32자 이상이어야 한다. 무작위 값은 Git Bash에서 `openssl rand -hex 32`로 만들 수 있다.
+   - 비밀번호는 `.env`에만 둔다. `db/init.sql`은 고치지 않는다 (`app_svc` 계정은 docker-compose가 `DB_PASSWORD`로 만든다).
+   - DB를 만든 뒤에 `.env`의 비밀번호를 바꿨다면 `docker compose down -v`로 DB를 다시 만든다 (DB 데이터가 지워진다).
 4. 레포 루트에서 Claude Code를 실행한다. `CLAUDE.md`를 자동으로 읽는다.
 
 IDE: backend는 IntelliJ, model-service·frontend는 VS Code.

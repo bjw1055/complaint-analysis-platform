@@ -4,9 +4,12 @@ services:
     image: mysql:8.0
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      # app_svc 계정은 이미지가 .env의 DB_PASSWORD로 만든다 (권한은 db/init.sql이 준다).
+      MYSQL_USER: app_svc
+      MYSQL_PASSWORD: ${DB_PASSWORD}
       TZ: Asia/Seoul
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"   # 이 PC에서만 접속할 수 있게 한다.
     volumes:
       - mysql-data:/var/lib/mysql
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql

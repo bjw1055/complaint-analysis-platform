@@ -29,7 +29,7 @@ DB: MySQL 8 하나, database 1개(`complaint_platform`). docker-compose로 실�
 - 모델 추론과 텍스트 전처리는 `model-service`(Python)에만 둔다. Spring에서 다시 구현하지 않는다.
 - model-service는 무상태다. 결과 저장은 backend가 한다.
 - 분류 호출이 실패해도 민원 등록은 성공해야 한다 (`RECEIVED` → `CLASSIFIED` 또는 `FAILED`). 호출에는 타임아웃을 건다.
-- 테이블은 Flyway 마이그레이션으로 만든다. `db/init.sql`은 DB와 계정만 만든다.
+- 테이블은 Flyway 마이그레이션으로 만든다. `db/init.sql`은 DB 생성과 권한 부여만 하고, `app_svc` 계정은 docker-compose가 `.env`의 `DB_PASSWORD`로 만든다.
 - 비밀번호·JWT 키는 `.env`에만 둔다. `.env`는 커밋하지 않는다.
 
 ## 확정된 결정
