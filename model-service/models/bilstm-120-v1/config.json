@@ -1,0 +1,22 @@
+{
+  "model_version": "bilstm-120-v1",
+  "max_length": 500,
+  "padding": "post",
+  "truncating": "pre",
+  "num_words": 1000,
+  "oov_token": "<oov>",
+  "input_text": "민원 제목과 내용을 공백 없이 이어 붙인 문자열 (교재: 문서 = 제목 + 내용)",
+  "trained_on": {
+    "data": "교재 120다산콜재단 데이터 중 행정·경제·복지",
+    "url": "https://raw.githubusercontent.com/corazzon/web_scraping/master/seoul-120/seoul-120-text.csv",
+    "sha256": "2a3dac43ffcae67807eaef4573497f0e1318a4e9a68f4710456bf9415a274ddf",
+    "rows": 2138,
+    "train_size": 1710,
+    "test_size": 428
+  },
+  "framework": {
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1"
+  },
+  "trained_at": "2026-12-02T18:18:05"
+}

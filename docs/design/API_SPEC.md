@@ -22,12 +22,14 @@
 
 | 메서드 | 경로 | 요청 | 응답 |
 | --- | --- | --- | --- |
-| POST | `/predict` | `{ "text": "..." }` | `{ "category": "교통", "confidence": 0.92, "model_version": "bilstm-v1" }` |
+| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "교통", "confidence": 0.92, "model_version": "bilstm-v1" }` |
 | POST | `/topics` | `{ "texts": [...], "n_topics": 5 }` | `{ "topics": [ { "topic": 0, "keywords": ["버스", "배차"] } ] }` |
 | POST | `/clusters` | `{ "texts": [...], "k": 4 }` | `{ "labels": [0, 2, 1], "silhouette": 0.31 }` |
 | GET | `/health` | – | `{ "status": "ok" }` |
 
 `category` 값은 학습 데이터의 레이블을 따른다. 데이터셋을 바꾸면 목록이 바뀌므로 backend·frontend에서 분야 이름을 하드코딩하지 않는다.
+
+`/predict`는 민원의 제목(`title`)과 내용(`content`)을 그대로 받는다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (지금 모델 `bilstm-120-v1`은 교재처럼 제목과 내용을 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
 
 ## 요청·응답 예시
 

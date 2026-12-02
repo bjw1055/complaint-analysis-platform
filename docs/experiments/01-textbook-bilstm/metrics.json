@@ -1,0 +1,186 @@
+{
+  "experiment": "01-textbook-bilstm",
+  "model_version": "bilstm-120-v1",
+  "run_date": "2026-12-02",
+  "data": {
+    "source": "「모두의 한국어 텍스트 분석 with 파이썬」 7.2 예제 데이터 (120다산콜재단)",
+    "url": "https://raw.githubusercontent.com/corazzon/web_scraping/master/seoul-120/seoul-120-text.csv",
+    "sha256": "2a3dac43ffcae67807eaef4573497f0e1318a4e9a68f4710456bf9415a274ddf",
+    "labels_used": [
+      "행정",
+      "경제",
+      "복지"
+    ],
+    "class_counts": {
+      "행정": 1098,
+      "경제": 823,
+      "복지": 217
+    }
+  },
+  "settings": {
+    "test_size": 0.2,
+    "split_random_state": 42,
+    "vocab_size": 1000,
+    "oov_token": "<oov>",
+    "max_length": 500,
+    "padding": "post",
+    "truncating": "pre",
+    "embedding_dim": 64,
+    "epochs_max": 100,
+    "batch_size": 64,
+    "validation_split": 0.2,
+    "early_stopping": {
+      "monitor": "val_loss",
+      "patience": 5,
+      "restore_best_weights": false
+    },
+    "seed": 42
+  },
+  "deviations_from_textbook": [
+    "fit()의 use_multiprocessing=True를 뺐다. Keras 3에는 이 인자가 없어 오류가 나고, 넘파이 배열로 학습할 때는 원래도 효과가 없다.",
+    "Embedding(input_length=500) 대신 맨 앞에 Input(shape=(500,))을 뒀다. Keras 3에서는 input_length가 무시되어 학습 전 모델 요약이 비어 나오기 때문이다. 모델 구조와 파라미터 수는 같다.",
+    "난수 시드(42)를 고정하고 연산 결정성(op determinism)을 켰다. 다시 돌려도 같은 결과가 나오게 하려는 것이다.",
+    "서빙용 토크나이저는 번호 1000 미만인 단어만 남겨 저장했다. 단어를 번호로 바꾼 결과는 원래 토크나이저와 같다 (데이터 전체로 확인했다)."
+  ],
+  "reproduction_check": {
+    "ours": {
+      "rows_after_filter": 2138,
+      "train_size": 1710,
+      "test_size": 428,
+      "y_train_first_index": [
+        2052,
+        2594,
+        1061,
+        78,
+        70
+      ],
+      "y_train_last_index": [
+        1571,
+        1533,
+        671,
+        550,
+        1239
+      ],
+      "vocabulary_size": 36509,
+      "total_params": 172867,
+      "trainable_params": 172611,
+      "non_trainable_params": 256
+    },
+    "textbook": {
+      "rows_after_filter": 2138,
+      "train_size": 1710,
+      "test_size": 428,
+      "y_train_first_index": [
+        2052,
+        2594,
+        1061,
+        78,
+        70
+      ],
+      "y_train_last_index": [
+        1571,
+        1533,
+        671,
+        550,
+        1239
+      ],
+      "vocabulary_size": 36509,
+      "total_params": 172867,
+      "trainable_params": 172611,
+      "non_trainable_params": 256,
+      "epochs_run": 18,
+      "final_train_accuracy": 0.961257,
+      "final_val_accuracy": 0.666667,
+      "best_val_loss_epoch": 13,
+      "test_loss": 0.956456,
+      "test_accuracy": 0.670561
+    },
+    "same_split_as_textbook": true
+  },
+  "results": {
+    "epochs_run": 19,
+    "final_epoch": {
+      "epoch": 19,
+      "train_accuracy": 0.92617,
+      "val_accuracy": 0.69883,
+      "gap_pp": 22.73,
+      "train_loss": 0.246579,
+      "val_loss": 0.812113
+    },
+    "best_val_loss_epoch": {
+      "epoch": 14,
+      "train_accuracy": 0.875,
+      "val_accuracy": 0.719298,
+      "gap_pp": 15.57,
+      "val_loss": 0.716211
+    },
+    "test": {
+      "loss": 0.929412,
+      "accuracy": 0.682243,
+      "size": 428
+    },
+    "per_class": {
+      "경제": {
+        "precision": 0.686667,
+        "recall": 0.624242,
+        "f1": 0.653968,
+        "support": 165
+      },
+      "복지": {
+        "precision": 0.6875,
+        "recall": 0.255814,
+        "f1": 0.372881,
+        "support": 43
+      },
+      "행정": {
+        "precision": 0.679389,
+        "recall": 0.809091,
+        "f1": 0.738589,
+        "support": 220
+      }
+    },
+    "macro_f1": 0.58848,
+    "confusion_matrix": {
+      "labels": [
+        "경제",
+        "복지",
+        "행정"
+      ],
+      "rows_actual_cols_predicted": [
+        [
+          103,
+          3,
+          59
+        ],
+        [
+          7,
+          11,
+          25
+        ],
+        [
+          40,
+          2,
+          178
+        ]
+      ]
+    }
+  },
+  "overfitting_check": {
+    "target_gap_pp": 5.0,
+    "gap_pp": 22.73,
+    "passed": false
+  },
+  "serving_check": {
+    "reloaded_predictions_equal": true,
+    "max_abs_probability_diff": 1.1920928955078125e-07
+  },
+  "environment": {
+    "python": "3.11.18",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.9.1",
+    "os": "Windows"
+  }
+}

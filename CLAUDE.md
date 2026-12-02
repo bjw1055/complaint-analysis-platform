@@ -31,11 +31,13 @@ DB: MySQL 8 하나, database 1개(`complaint_platform`). docker-compose로 실�
 - 분류 호출이 실패해도 민원 등록은 성공해야 한다 (`RECEIVED` → `CLASSIFIED` 또는 `FAILED`). 호출에는 타임아웃을 건다.
 - 테이블은 Flyway 마이그레이션으로 만든다. `db/init.sql`은 DB 생성과 권한 부여만 하고, `app_svc` 계정은 docker-compose가 `.env`의 `DB_PASSWORD`로 만든다.
 - 비밀번호·JWT 키는 `.env`에만 둔다. `.env`는 커밋하지 않는다.
+- 학습 데이터는 커밋하지 않는다. AI Hub 데이터는 약관상 재배포·국외 반출이 금지라서 레포, Docker 이미지, 해외 클라우드(Colab 등)에 두지 않는다.
 
 ## 확정된 결정
 
-- 딥러닝: TensorFlow/Keras (교재 7장 BiLSTM 기반). 서빙 이미지는 `tensorflow-cpu`.
-- 학습 데이터: 교재 120다산콜재단 데이터(2,645건, 3개 분야)로 먼저 학습. 과적합이 크면 AI Hub 「민원 업무 자동화 인공지능 언어 데이터」로 교체.
+- 딥러닝: TensorFlow/Keras (교재 7장 BiLSTM 기반). 학습(이 PC)과 서빙(Docker) 모두 `tensorflow-cpu==2.21.0`, `keras==3.15.1`을 쓴다. 저장한 모델은 학습 때와 같은 Keras 버전으로 불러와야 한다.
+- 학습 데이터: 교재(「모두의 한국어 텍스트 분석 with 파이썬」 7.2)의 120다산콜재단 데이터로 먼저 학습한다. 전체 2,645건(10개 분야) 중 교재처럼 행정·경제·복지 3개 분야 2,138건을 쓴다. 과적합이 크면 AI Hub 「민원 업무 자동화 인공지능 언어 데이터」로 교체한다.
+- 모델 학습은 Colab이 아니라 이 PC(CPU)에서 한다. 실험 기록(그래프, 수치)은 `docs/experiments/`에 남긴다.
 - DB: MySQL 8 (MariaDB 아님).
 
 ## 작업 방식

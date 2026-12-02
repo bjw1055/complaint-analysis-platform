@@ -5,6 +5,8 @@
 **/node_modules/
 **/__pycache__/
 **/.venv/
+# 학습 데이터는 올리지 않는다 (교재 CSV는 라이선스 표시가 없고, AI Hub 데이터는 재배포가 금지다)
+model-service/training/data/
 .idea/
 .vscode/
 *.iml

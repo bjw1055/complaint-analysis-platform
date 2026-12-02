@@ -1,0 +1,6 @@
+# 서빙 이미지에는 서버 코드와 models/만 들어간다.
+.venv/
+__pycache__/
+# 학습 코드와 학습 데이터는 이미지에 넣지 않는다 (AI Hub 데이터는 약관상 이미지에 넣으면 안 된다).
+training/
+requirements-train.txt

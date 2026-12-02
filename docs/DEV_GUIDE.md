@@ -8,7 +8,7 @@
 | 12/1~12/7 | 5~7단계 | 실제 모델 연결, React 화면, 토픽·군집 분석 |
 | 12/8~12/14 | 8단계 (+9단계 선택) | docker-compose 통합, 시연, 결과 보고서 |
 
-모델 학습(Colab)은 0~4단계와 **동시에** 진행한다. 4단계까지는 가짜 모델 서비스로 개발하므로 모델을 기다리지 않는다.
+모델 학습은 Colab이 아니라 이 PC(CPU)에서 한다 (5단계). 4단계는 가짜 model-service로도 진행할 수 있어서 모델을 기다리지 않아도 된다.
 
 ---
 
@@ -86,16 +86,26 @@ complaint 모듈에 민원 등록·목록·상세 API를 API_SPEC.md 대로 만�
 
 ## 5단계. 실제 모델 연결
 
-Colab에서 교재 7장 BiLSTM을 재현하고 아래를 저장한다.
-- 모델 파일(`.keras`), 토크나이저(json), 레이블 순서(번호 ↔ 분야), `max_length`, 모델 버전 이름
-- 학습·검증 정확도/손실 곡선 (과적합 판단 근거, 보고서에 사용)
-- 전처리 코드는 `.py` 함수 하나로 분리한다. 학습과 서빙이 같은 코드를 써야 결과가 맞는다.
+이 PC(CPU)에서 교재 7장 BiLSTM을 재현한다. 교재는 「모두의 한국어 텍스트 분석 with 파이썬」 7.2(`seoul-120-baseline-rnn.ipynb`)이고, 학습 스크립트는 `model-service/training/train_textbook.py`다.
+
+```bash
+cd model-service
+uv pip install -r requirements-train.txt   # 학습할 때만 필요한 패키지 (서버 실행에는 requirements.txt만 쓴다)
+uv run python -m training.train_textbook   # 데이터 내려받기 → 학습 → 평가 → 저장
+```
+
+스크립트가 저장하는 것:
+- `model-service/models/<모델 버전>/`: 모델 파일(`.keras`), 토크나이저(json), 레이블 순서(번호 ↔ 분야), `max_length` 등 설정, 모델 버전 이름
+- `docs/experiments/01-textbook-bilstm/`: 학습·검증 정확도/손실 곡선, 혼동행렬, 수치 (과적합 판단 근거, 보고서·발표에 사용). 실험 기록 문서도 `docs/experiments/`에 쓴다.
+- 전처리 코드는 `model-service/preprocess.py` 하나다. 학습과 서빙이 같은 코드를 써야 결과가 맞는다.
 
 그 다음 model-service의 `/predict`를 실제 모델로 바꾼다. 서버 시작 시 모델을 한 번만 불러온다.
 
-확인: 등록한 민원의 분야가 내용에 맞게 바뀌고, `model_version`이 stub이 아닌 실제 버전으로 저장된다.
+확인: `/predict`에 민원 제목과 내용을 보내면 내용에 맞는 분야와 실제 모델 버전(`bilstm-120-v1`)이 나온다. 4단계를 마친 뒤에는 등록한 민원에 이 값이 저장되는지 본다.
 
-과적합 판단: 학습·검증 정확도 차이가 크면(계획서 목표 5%p 이내) AI Hub 데이터로 교체한다.
+과적합 판단: 학습·검증 정확도 차이가 크면(계획서 목표 5%p 이내) AI Hub 「민원 업무 자동화 인공지능 언어 데이터」로 교체한다.
+- AI Hub 데이터는 약관상 재배포와 국외 반출이 금지다. 레포, Docker 이미지, 해외 클라우드(Colab 등)에 두지 않고, 이 PC의 레포 밖 폴더에 두고 학습한다.
+- 같은 원문을 바꿔 쓴 문장이 많으므로 학습·검증 데이터는 원문 단위로 나눈다. 무작위로 나누면 검증 정확도가 부풀려진다.
 
 ## 6단계. React 화면 (VS Code)
 
