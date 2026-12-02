@@ -14,7 +14,7 @@
 
 ## 0단계. 준비
 
-설치 확인: JDK 21, Node.js LTS, Python 3.11, Docker Desktop, Git, Claude Code
+설치 확인: JDK 21, Node.js LTS, uv (Python 3.11은 3단계에서 uv가 내려받는다), Docker Desktop, Git, Claude Code
 
 1. GitHub에 레포(`complaint-analysis-platform`)를 만들고 클론한다.
 2. 이 패키지의 파일을 레포 루트에 복사하고 첫 커밋을 한다.
@@ -55,10 +55,16 @@ POST /api/auth/signup, POST /api/auth/login(JWT 발급), GET /api/users/me 를 �
 ## 3단계. model-service 가짜 버전 (VS Code)
 
 `docs/snippets/model-service-stub/`을 `model-service/`로 복사한다. 항상 고정 결과를 돌려주는 FastAPI다.
+패키지는 model-service 전용 Python 3.11 가상환경(`model-service/.venv`)에 설치한다. PC에 원래 있는 Python에는 설치하지 않는다.
 
 ```bash
-cd model-service && pip install -r requirements.txt && uvicorn main:app --port 8000
+cd model-service
+uv venv --python 3.11                # 처음 한 번만. Python 3.11이 없으면 uv가 내려받는다.
+uv pip install -r requirements.txt   # requirements.txt가 바뀔 때마다
+uv run uvicorn main:app --port 8000
 ```
+
+VS Code에서 `fastapi` import에 경고 표시가 나오면 `Python: Select Interpreter`에서 `model-service\.venv`를 고른다.
 
 확인: `http://localhost:8000/docs`에서 `/predict`, `/topics`, `/clusters`가 응답한다.
 
