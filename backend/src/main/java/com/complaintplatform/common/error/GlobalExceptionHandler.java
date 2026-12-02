@@ -12,6 +12,8 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 
@@ -34,15 +36,33 @@ public class GlobalExceptionHandler {
         List<ErrorResponse.FieldError> fieldErrors = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> new ErrorResponse.FieldError(error.getField(), error.getDefaultMessage()))
                 .toList();
-        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
-        return ResponseEntity.status(errorCode.getStatus())
-                .body(new ErrorResponse(errorCode.name(), errorCode.getMessage(), fieldErrors));
+        return invalidInput(fieldErrors);
     }
 
     /** 요청 본문이 JSON 형식이 아닐 때 */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException e) {
         return toResponse(ErrorCode.INVALID_INPUT);
+    }
+
+    /**
+     * 경로·쿼리 파라미터의 형식이 틀렸을 때 (예: /api/complaints/abc, page=abc).
+     * 이 예외는 아래 handleOther가 받으면 500이 되므로 따로 처리한다.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return invalidInput(List.of(new ErrorResponse.FieldError(e.getName(), "형식이 올바르지 않습니다.")));
+    }
+
+    /** 쿼리 파라미터 검증 실패 (@Min, @Max, @Size 등) */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(HandlerMethodValidationException e) {
+        List<ErrorResponse.FieldError> fieldErrors = e.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> new ErrorResponse.FieldError(
+                                result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
+                .toList();
+        return invalidInput(fieldErrors);
     }
 
     /** 토큰 없음(UNAUTHORIZED) 또는 토큰 위조·만료(INVALID_TOKEN) */
@@ -72,5 +92,12 @@ public class GlobalExceptionHandler {
 
     private static ResponseEntity<ErrorResponse> toResponse(ErrorCode errorCode) {
         return ResponseEntity.status(errorCode.getStatus()).body(ErrorResponse.of(errorCode));
+    }
+
+    /** 400 INVALID_INPUT + 항목별 오류 */
+    private static ResponseEntity<ErrorResponse> invalidInput(List<ErrorResponse.FieldError> fieldErrors) {
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
+        return ResponseEntity.status(errorCode.getStatus())
+                .body(new ErrorResponse(errorCode.name(), errorCode.getMessage(), fieldErrors));
     }
 }

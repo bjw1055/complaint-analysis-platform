@@ -1,7 +1,7 @@
 # DB 설계 (MySQL 8)
 
 - 현재: database `complaint_platform` 하나, 계정 `app_svc` 하나. DB와 권한은 `db/init.sql`이, 계정은 docker-compose가 `.env`의 `DB_PASSWORD`로 만든다.
-- 테이블은 backend의 Flyway가 만든다 (`docs/snippets/migration/`의 V1, V2를 `backend/src/main/resources/db/migration/`으로 옮긴다).
+- 테이블은 backend의 Flyway가 만든다. 마이그레이션 파일은 `backend/src/main/resources/db/migration/`에 있다 (V1: users, V2: complaints·analysis_jobs).
 - DB는 하나지만 **테이블마다 소유 모듈이 정해져 있다.** 다른 모듈의 테이블을 직접 조회하거나 JOIN하지 않는다. 그래야 MSA 전환 때 테이블을 그대로 옮길 수 있다.
 
 ## 테이블과 소유 모듈

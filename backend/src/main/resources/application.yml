@@ -20,3 +20,10 @@ spring:
 jwt:
   secret: ${JWT_SECRET}
   access-token-validity: 1h
+
+# 민원 분류를 맡는 model-service. 도커에서는 환경변수 MODEL_SERVICE_URL이 우선한다.
+model-service:
+  url: ${MODEL_SERVICE_URL:http://localhost:8000}
+  connect-timeout: 1s
+  # 호출 전체 제한 시간 (연결·응답 포함). 넘으면 분류 실패(FAILED)로 저장하고 등록은 성공시킨다.
+  timeout: 3s

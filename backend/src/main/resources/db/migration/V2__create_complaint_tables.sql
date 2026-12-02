@@ -1,5 +1,6 @@
--- backend: src/main/resources/db/migration/ 으로 옮겨서 사용
--- user_id 는 user 모듈의 users.id 값만 저장한다 (모듈을 넘는 FK 없음).
+-- 소유 모듈: complaints = complaint, analysis_jobs = analysis (docs/design/DB_SCHEMA.md).
+-- 적용 후에는 이 파일을 고치지 않는다 (Flyway 체크섬).
+-- user_id, requested_by 에는 user 모듈의 users.id 값만 저장한다 (모듈을 넘는 FK 없음).
 CREATE TABLE complaints (
     id            BIGINT       NOT NULL AUTO_INCREMENT,
     user_id       BIGINT       NOT NULL,

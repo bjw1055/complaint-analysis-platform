@@ -27,6 +27,7 @@ DB: MySQL 8 하나, database 1개(`complaint_platform`). docker-compose로 실�
 - 다른 모듈의 Repository·Entity를 직접 쓰지 않는다. 다른 모듈은 그 모듈이 공개한 Service 인터페이스로만 호출한다.
 - 테이블은 모듈이 소유한다(users = user, complaints·analysis_jobs = complaint/analysis). 모듈을 넘는 FK와 JOIN은 금지하고 `user_id` 값만 저장한다.
 - 모델 추론과 텍스트 전처리는 `model-service`(Python)에만 둔다. Spring에서 다시 구현하지 않는다.
+  - 예외: 민원의 전화번호·주민등록번호 마스킹은 모델 전처리가 아니라 저장 규칙이라 backend complaint 모듈(`PersonalInfoMasker`)에 둔다. model-service가 꺼져 있어도 가려야 하기 때문이다.
 - model-service는 무상태다. 결과 저장은 backend가 한다.
 - 분류 호출이 실패해도 민원 등록은 성공해야 한다 (`RECEIVED` → `CLASSIFIED` 또는 `FAILED`). 호출에는 타임아웃을 건다.
 - 테이블은 Flyway 마이그레이션으로 만든다. `db/init.sql`은 DB 생성과 권한 부여만 하고, `app_svc` 계정은 docker-compose가 `.env`의 `DB_PASSWORD`로 만든다.

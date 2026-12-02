@@ -10,7 +10,8 @@
 | user | POST | `/api/auth/login` | 로그인, JWT 발급 | 불필요 |
 | user | GET | `/api/users/me` | 내 정보 조회 | 필요 |
 | complaint | POST | `/api/complaints` | 민원 등록 → 분류 호출 → 결과 저장 | 필요 |
-| complaint | GET | `/api/complaints` | 목록 (분야 필터, 페이징) | 필요 |
+| complaint | GET | `/api/complaints` | 목록 (분야 필터, 검색어, 페이징) | 필요 |
+| complaint | GET | `/api/complaints/categories` | 지금까지 분류된 분야 목록 (분야 필터용) | 필요 |
 | complaint | GET | `/api/complaints/{id}` | 상세 + 분류 결과 | 필요 |
 | analysis | POST | `/api/analysis` | 토픽·군집 분석 요청, jobId 즉시 반환 | 필요 |
 | analysis | GET | `/api/analysis/{jobId}` | 분석 상태·결과 조회 | 필요 |
@@ -22,14 +23,14 @@
 
 | 메서드 | 경로 | 요청 | 응답 |
 | --- | --- | --- | --- |
-| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "교통", "confidence": 0.92, "model_version": "bilstm-v1" }` |
+| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "행정", "confidence": 0.9168, "model_version": "bilstm-120-v1" }` |
 | POST | `/topics` | `{ "texts": [...], "n_topics": 5 }` | `{ "topics": [ { "topic": 0, "keywords": ["버스", "배차"] } ] }` |
 | POST | `/clusters` | `{ "texts": [...], "k": 4 }` | `{ "labels": [0, 2, 1], "silhouette": 0.31 }` |
 | GET | `/health` | – | `{ "status": "ok" }` |
 
 `category` 값은 학습 데이터의 레이블을 따른다. 데이터셋을 바꾸면 목록이 바뀌므로 backend·frontend에서 분야 이름을 하드코딩하지 않는다.
 
-`/predict`는 민원의 제목(`title`)과 내용(`content`)을 그대로 받는다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (지금 모델 `bilstm-120-v1`은 교재처럼 제목과 내용을 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
+`/predict`는 민원의 제목(`title`)과 내용(`content`)을 받는다. backend는 개인정보를 가린 뒤 저장한 제목과 내용을 그대로 보낸다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (지금 모델 `bilstm-120-v1`은 교재처럼 제목과 내용을 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
 
 ## 요청·응답 예시
 
@@ -71,20 +72,66 @@
 
 ```json
 // 요청
-{ "title": "버스 배차 간격 문의", "content": "출근 시간에 배차 간격이 너무 깁니다." }
+{ "title": "주민등록등본 발급 방법", "content": "주민센터에 가지 않고 인터넷으로 주민등록등본을 발급받을 수 있나요" }
 
 // 응답 201
 {
   "id": 42,
+  "title": "주민등록등본 발급 방법",
+  "content": "주민센터에 가지 않고 인터넷으로 주민등록등본을 발급받을 수 있나요",
   "status": "CLASSIFIED",
-  "category": "교통",
-  "confidence": 0.9213,
-  "modelVersion": "bilstm-v1",
-  "createdAt": "2026-11-30T09:12:00"
+  "category": "행정",
+  "confidence": 0.9168,
+  "modelVersion": "bilstm-120-v1",
+  "createdAt": "2026-12-03T09:12:00"
 }
 ```
 
-분류 호출이 실패하면 `status`는 `FAILED`, `category`와 `confidence`는 `null`이다.
+- 제목은 1~200자, 내용은 1~5,000자다. 앞뒤 공백은 지우고 저장한다.
+- 전화번호와 주민등록번호(외국인등록번호 포함)는 저장하기 전에 숫자를 `*`로 가린다. 응답의 제목과 내용도 가린 뒤의 값이다.
+  - 예: `010-1234-5678` → `010-****-****`, `02-123-4567` → `02-***-****`, `900101-1234567` → `900101-*******`
+  - 하이픈 없이 붙여 쓰거나 공백·점으로 띄운 번호도 가린다. 날짜, 금액, `1588-1234` 같은 번호는 그대로 둔다.
+- 분류 호출(model-service `/predict`, 제한 시간 3초)이 실패해도 등록은 201로 성공한다. 이때 `status`는 `FAILED`이고 `category`, `confidence`, `modelVersion`은 `null`이다.
+- 분류 결과를 저장하다 DB 오류가 나면 `status`가 `RECEIVED`(접수)로 남을 수 있다.
+
+### GET /api/complaints
+
+```json
+// 요청: GET /api/complaints?category=행정&keyword=등본&page=0&size=20
+
+// 응답 200
+{
+  "content": [
+    { "id": 42, "title": "주민등록등본 발급 방법", "status": "CLASSIFIED", "category": "행정",
+      "confidence": 0.9168, "createdAt": "2026-12-03T09:12:00" }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1
+}
+```
+
+- 로그인한 사용자는 모두 전체 민원을 본다 (작성자를 구분하지 않는다).
+- 최신순이다. 등록 시각이 같으면 나중에 등록한 것(id가 큰 것)이 먼저다.
+- `category`: 분야 이름이 같은 민원만 찾는다.
+- `keyword`: 제목이나 내용에 들어 있는 민원을 찾는다. 최대 100자이고, `%`, `_`도 글자 그대로 찾는다.
+- 값이 비어 있는 조건은 쓰지 않는다. 예를 들어 `category=`는 전체다.
+- `page`는 0부터 센다(0~10000). `size`는 1~100이고 기본값은 20이다. 범위를 벗어나면 400 `INVALID_INPUT`이다.
+- 목록에는 내용(`content`)이 없다. 내용은 상세에서 본다.
+
+### GET /api/complaints/categories
+
+```json
+// 응답 200
+["경제", "복지", "행정"]
+```
+
+지금까지 분류된 민원의 분야 이름을 가나다순으로 돌려준다. 분야 이름은 모델(학습 데이터)에 따라 바뀌므로, frontend는 분야 필터를 이 목록으로 만든다.
+
+### GET /api/complaints/{id}
+
+응답은 `POST /api/complaints`의 응답과 같은 형식이다. 없는 민원이면 404 `COMPLAINT_NOT_FOUND`다.
 
 ### POST /api/analysis → GET /api/analysis/{jobId}
 
@@ -119,13 +166,14 @@
 
 | 상태 | code | 상황 |
 | --- | --- | --- |
-| 400 | `INVALID_INPUT` | 입력 검증 실패, 요청 본문이 JSON이 아님 |
+| 400 | `INVALID_INPUT` | 입력 검증 실패, 요청 본문이 JSON이 아님, 경로·쿼리 파라미터 형식이나 범위 오류 (예: `/api/complaints/abc`, `size=101`) |
 | 400 | `PASSWORD_TOO_LONG` | 비밀번호가 72바이트 초과 |
 | 401 | `UNAUTHORIZED` | 토큰 없음 |
 | 401 | `INVALID_TOKEN` | 토큰 위조·만료 → 다시 로그인 |
 | 401 | `INVALID_CREDENTIALS` | 로그인 실패 |
 | 403 | `FORBIDDEN` | 권한 없음 |
 | 404 | `USER_NOT_FOUND` | 사용자 없음 |
+| 404 | `COMPLAINT_NOT_FOUND` | 민원 없음 |
 | 409 | `DUPLICATE_EMAIL` | 이메일 중복 |
 | 500 | `INTERNAL_ERROR` | 서버 오류 |
 

@@ -124,6 +124,10 @@ backend에 개발용 CORS 설정(localhost:5173 허용)이 필요하다.
 - model-service: `/topics`(LDA), `/clusters`(TF-IDF + KMeans, 실루엣 계수) 실제 구현
 - backend analysis 모듈: `POST /api/analysis`가 `PENDING`으로 저장하고 jobId를 바로 반환 → `@Async`로 model-service 호출 → 결과를 `DONE`으로 저장
 - `GET /api/dashboard/stats`: 분야별 건수, 분류 완료율
+- 와이어프레임에 있지만 아직 API로 정하지 않은 것 (7단계 계획 때 함께 정한다)
+  - 상세의 "유사 민원 N건 보기": 군집 결과를 민원 id와 함께 저장해야 한다. complaint 모듈이 공개하는 Service가 민원 내용을 id와 함께 넘긴다.
+  - 대시보드의 "이번 달 민원", "최다 분야"
+  - 대시보드의 주요 토픽: 가장 최근 분석 결과를 가져오는 API가 필요하다 (지금은 jobId로만 조회할 수 있다).
 
 확인: 분석 요청 후 상태가 `PENDING` → `DONE`으로 바뀌고 대시보드에 토픽이 표시된다.
 
