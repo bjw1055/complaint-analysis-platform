@@ -1,4 +1,4 @@
-# 1단계: mysql만 기동. 8단계에서 아래 주석을 풀어 전체를 함께 띄운다.
+# 8단계: mysql + model-service + backend를 함께 띄운다. frontend는 6단계를 마친 뒤 주석을 푼다.
 services:
   mysql:
     image: mysql:8.0
@@ -18,21 +18,30 @@ services:
       interval: 10s
       retries: 10
 
-  # backend:
-  #   build: ./backend
-  #   ports: ["8080:8080"]
-  #   environment:
-  #     SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/complaint_platform
-  #     SPRING_DATASOURCE_USERNAME: app_svc
-  #     SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
-  #     JWT_SECRET: ${JWT_SECRET}
-  #     MODEL_SERVICE_URL: http://model-service:8000
-  #   depends_on:
-  #     mysql: { condition: service_healthy }
+  backend:
+    build: ./backend
+    ports: ["8080:8080"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/complaint_platform
+      SPRING_DATASOURCE_USERNAME: app_svc
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      MODEL_SERVICE_URL: http://model-service:8000
+      TZ: Asia/Seoul            # MySQL과 같은 시간대로 맞춘다.
+    depends_on:
+      mysql: { condition: service_healthy }
+      # 모델을 다 불러온 뒤에 backend를 띄운다. 그 전에 들어온 민원은 FAILED로 저장되기 때문이다.
+      model-service: { condition: service_healthy }
 
-  # model-service:
-  #   build: ./model-service      # FastAPI + 모델 파일. 외부에 포트를 열지 않는다.
-  #   expose: ["8000"]
+  model-service:
+    build: ./model-service      # FastAPI + 모델 파일. 외부에 포트를 열지 않는다.
+    expose: ["8000"]
+    healthcheck:
+      # slim 이미지에는 curl이 없어서 파이썬으로 /health를 확인한다.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      retries: 12
+      start_period: 30s
 
   # frontend:
   #   build: ./frontend
