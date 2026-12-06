@@ -21,6 +21,11 @@ jwt:
   secret: ${JWT_SECRET}
   access-token-validity: 1h
 
+# React에서 backend를 호출할 수 있는 주소 (쉼표로 구분). 개발 서버(vite) 5173, 도커 frontend 3000.
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+
 # 민원 분류를 맡는 model-service. 도커에서는 환경변수 MODEL_SERVICE_URL이 우선한다.
 model-service:
   url: ${MODEL_SERVICE_URL:http://localhost:8000}
