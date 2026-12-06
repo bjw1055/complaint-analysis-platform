@@ -133,6 +133,21 @@
 
 응답은 `POST /api/complaints`의 응답과 같은 형식이다. 없는 민원이면 404 `COMPLAINT_NOT_FOUND`다.
 
+### GET /api/dashboard/stats
+
+```json
+// 응답 200
+{ "totalComplaints": 4, "classified": 3, "failed": 1, "received": 0,
+  "classificationRate": 0.75, "thisMonth": 2, "topCategory": "행정",
+  "categories": [ { "category": "행정", "count": 2 }, { "category": "복지", "count": 1 } ] }
+```
+
+- `classificationRate`: 분류 완료(CLASSIFIED) ÷ 전체, 0~1, 소수 넷째 자리. 민원이 없으면 0.
+- `thisMonth`: 이번 달 1일 0시(서버 시간대, Asia/Seoul)부터 등록된 민원 수.
+- `topCategory`: 민원이 가장 많은 분야. 분류된 민원이 없으면 null.
+- `categories`: 분야별 건수, 많은 순(같으면 가나다순). 분류 실패·분류 전 민원은 분야가 없어 빠진다.
+- 로그인한 사용자는 모두 볼 수 있다 (민원 목록과 같은 기준).
+
 ### POST /api/analysis → GET /api/analysis/{jobId}
 
 ```json

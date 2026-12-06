@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -32,4 +33,20 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     /** 지금까지 분류된 분야 이름 (가나다순). 분야 이름을 화면에 하드코딩하지 않기 위해 쓴다. */
     @Query("select distinct c.category from Complaint c where c.category is not null order by c.category")
     List<String> findCategories();
+
+    /** 상태별 건수. 각 행은 [ComplaintStatus, Long]. 민원이 없는 상태는 행이 없다. */
+    @Query("select c.status, count(c) from Complaint c group by c.status")
+    List<Object[]> countByStatus();
+
+    /** 분야별 건수. 각 행은 [String, Long]. 건수가 많은 순, 같으면 분야 이름 가나다순. */
+    @Query("""
+            select c.category, count(c) from Complaint c
+            where c.category is not null
+            group by c.category
+            order by count(c) desc, c.category
+            """)
+    List<Object[]> countByCategory();
+
+    /** from 이후(from 포함)에 등록된 민원 수. */
+    long countByCreatedAtGreaterThanEqual(LocalDateTime from);
 }
