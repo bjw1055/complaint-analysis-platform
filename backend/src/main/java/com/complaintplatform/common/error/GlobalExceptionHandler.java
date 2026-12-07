@@ -10,6 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -52,6 +53,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return invalidInput(List.of(new ErrorResponse.FieldError(e.getName(), "형식이 올바르지 않습니다.")));
+    }
+
+    /**
+     * 필수 쿼리 파라미터가 없거나 비었을 때 (예: /api/analysis/latest, /api/analysis/latest?type=).
+     * 이 예외는 Spring의 ErrorResponse라서 아래 handleOther가 받으면 400 BAD_REQUEST가 되므로 따로 처리한다.
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException e) {
+        return invalidInput(List.of(new ErrorResponse.FieldError(e.getParameterName(), "필수 값입니다.")));
     }
 
     /** 쿼리 파라미터 검증 실패 (@Min, @Max, @Size 등) */

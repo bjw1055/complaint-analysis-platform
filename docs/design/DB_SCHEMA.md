@@ -43,9 +43,14 @@
 | --- | --- | --- |
 | id | BIGINT PK AUTO_INCREMENT | jobId |
 | type | ENUM('TOPIC','CLUSTER') | LDA 또는 KMeans |
-| params | JSON | 토픽 수, k 등 |
-| status | ENUM('PENDING','RUNNING','DONE','FAILED') | |
-| result | JSON NULL | 분석 결과 |
-| requested_by | BIGINT | 요청자 user_id |
+| params | JSON | 분석 조건. TOPIC은 `{"nTopics": 7}`, CLUSTER는 `{}` 또는 `{"k": 5}` |
+| status | ENUM('PENDING','RUNNING','DONE','FAILED') | `PENDING` → `RUNNING` → `DONE` 또는 `FAILED` |
+| result | JSON NULL | `DONE`: 분석 결과 (API_SPEC.md의 `result` 형식). `FAILED`: `{"message": "실패 이유"}`. 진행 중에는 NULL |
+| requested_by | BIGINT | 요청자 user_id, FK 없음 |
 | created_at | DATETIME | |
-| finished_at | DATETIME NULL | |
+| finished_at | DATETIME NULL | `DONE` 또는 `FAILED`가 된 시각 |
+
+- `result`에는 민원을 id로만 저장한다 (군집 결과의 `assignments`). 유사 민원의 제목과 분야는 조회할 때 complaint 모듈이 공개한 `ComplaintService`로 가져온다 (complaints와 JOIN하지 않는다).
+- 결과는 지우지 않고 쌓인다. 화면은 종류마다 가장 최근에 끝난 작업만 쓴다.
+- 상태는 짧은 트랜잭션에서 그 행을 `SELECT ... FOR UPDATE`로 다시 읽은 뒤 바꾼다. 계산 스레드와 다른 요청이 같은 작업을 동시에 바꿔도 앞의 변경을 덮어쓰지 않는다 (버전 컬럼은 두지 않는다).
+- `created_at`·`finished_at`은 backend 서버의 시간대로 저장한다 (DATETIME에는 시간대가 없다). 서버가 다시 시작되면 시각과 상관없이 진행 중인 작업을 모두 `FAILED`로 바꾸므로, 그 정리는 시간대가 바뀌어도 맞다.

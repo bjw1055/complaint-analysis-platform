@@ -508,3 +508,99 @@ button:disabled {
   color: #374151;
   font-variant-numeric: tabular-nums;
 }
+
+/* 분석 (7단계): 주요 토픽, 유사 민원 묶음, 상세의 유사 민원 */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.section-head .section-title {
+  margin: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1.5px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  font-weight: 700;
+}
+
+.chip-count {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars-wide .bar-row {
+  grid-template-columns: minmax(150px, 230px) 1fr 64px;
+}
+
+/* 키워드가 길면 한 줄로 자르고, 전체는 마우스를 올리면 보인다 (bar-row의 title). */
+.bars-wide .bar-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.analysis-message {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.analysis-message.error {
+  color: var(--danger);
+}
+
+.similar {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.similar-list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.similar-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+
+.similar-item:hover {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+}
+
+.similar-title {
+  font-weight: 600;
+}

@@ -1,5 +1,6 @@
 package com.complaintplatform.complaint.domain;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -33,6 +34,9 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     /** 지금까지 분류된 분야 이름 (가나다순). 분야 이름을 화면에 하드코딩하지 않기 위해 쓴다. */
     @Query("select distinct c.category from Complaint c where c.category is not null order by c.category")
     List<String> findCategories();
+
+    /** 최근 등록된 민원부터 (id가 큰 것부터) limit건. 토픽·군집 분석에 쓴다. */
+    List<Complaint> findAllByOrderByIdDesc(Limit limit);
 
     long countByStatus(ComplaintStatus status);
 

@@ -134,14 +134,41 @@ npm run dev        # http://localhost:5173
 
 ## 7단계. 토픽·군집 분석 + 대시보드
 
-- model-service: `/topics`(LDA), `/clusters`(TF-IDF + KMeans, 실루엣 계수) 실제 구현
+- model-service: `/topics`(LDA), `/clusters`(TF-IDF + KMeans, 실루엣 계수) 실제 구현. 명사는 Kiwi 형태소 분석기(`kiwipiepy`)로 뽑는다. 계산은 `model-service/analysis.py`에 있다. 한 번에 2,000건까지 받는다.
 - backend analysis 모듈: `POST /api/analysis`가 `PENDING`으로 저장하고 jobId를 바로 반환 → `@Async`로 model-service 호출 → 결과를 `DONE`으로 저장
+  - 민원은 complaint 모듈이 공개한 `ComplaintService`로 가져온다 (최근 1,000건의 id·제목·내용).
+  - 군집 결과는 민원 id로 바꿔 저장한다. `GET /api/analysis/similar/{complaintId}`가 이것으로 상세의 "유사 민원 N건 보기"를 만든다.
+  - `GET /api/analysis/latest?type=`이 가장 최근에 끝난 분석을 돌려준다 (대시보드의 주요 토픽).
+  - 상태는 `AnalysisJobTransitions`만 바꾼다 (행을 잠그고 다시 읽은 뒤 바꿔서, 계산 스레드와 요청이 동시에 바꿔도 덮어쓰지 않는다). 2분 넘게 끝나지 않은 작업과 서버를 다시 켤 때 남아 있던 작업은 `FAILED`가 된다.
 - `GET /api/dashboard/stats`: 분야별 건수, 분류 완료율, 이번 달 민원 수 (6단계 대시보드 화면을 위해 앞당겨 구현함). 대시보드의 "최다 분야"는 `categoryCounts`의 첫 항목이다.
-- 와이어프레임에 있지만 아직 API로 정하지 않은 것 (7단계 계획 때 함께 정한다)
-  - 상세의 "유사 민원 N건 보기": 군집 결과를 민원 id와 함께 저장해야 한다. complaint 모듈이 공개하는 Service가 민원 내용을 id와 함께 넘긴다.
-  - 대시보드의 주요 토픽: 가장 최근 분석 결과를 가져오는 API가 필요하다 (지금은 jobId로만 조회할 수 있다).
+- frontend: 대시보드에 "분석 실행" 버튼(토픽·군집을 함께 요청하고 끝날 때까지 기다림), 주요 토픽, 유사 민원 묶음. 민원 상세에 "유사 민원 N건 보기".
 
-확인: 분석 요청 후 상태가 `PENDING` → `DONE`으로 바뀌고 대시보드에 토픽이 표시된다.
+model-service에 패키지가 늘었으므로(scikit-learn, kiwipiepy와 그 모델 파일 kiwipiepy_model) 먼저 다시 설치한다.
+
+```bash
+cd model-service
+uv pip install -r requirements.txt
+```
+
+시연 민원은 `scripts/seed_demo.py`로 등록한다. 직접 쓴 50건이다 (분야 분류 시연용 20건 + 같은 이슈를 여러 사람이 신고하는 상황 30건). 같은 제목이 이미 있으면 건너뛰므로 여러 번 실행해도 된다.
+
+```bash
+# backend·model-service를 띄운 뒤, 레포 폴더에서
+python scripts/seed_demo.py --email demo@example.com --password <비밀번호> --name 시연용
+```
+
+LDA 설정(작은 사전 분포, 시작값을 바꿔 10번 학습)은 시연 민원으로 비교해 골랐다 (`docs/experiments/03-topic-cluster.md`). 토픽 수 7과 유사 민원 기준(코사인 유사도 0.25)은 비교 수치를 남기지 않고 시연 민원 결과를 보고 정했다. 토픽 7개일 때 반복 이슈(여권, 기초연금, 소상공인 등)가 가장 잘 나뉘었고, 같은 이슈 민원끼리는 유사도가 대부분 0.26 이상이었다 (그보다 낮으면 '서류', '대기' 같은 단어 하나만 겹쳤다).
+
+LDA 설정 비교와 유사 민원 정확도를 다시 재 보려면 (토픽 수 7과 기준 0.25는 그대로 쓴다):
+
+```bash
+cd model-service
+uv run python training/eval_analysis.py
+```
+
+확인: 분석 요청 후 상태가 `PENDING` → `DONE`으로 바뀌고 대시보드에 토픽이 표시된다. API는 `backend/http/analysis.http`로 확인한다.
+
+결과 (2026-12-07, 시연 민원 50건): 분석 요청 → `PENDING` → `RUNNING` → `DONE`이 토픽 2초, 군집 1초 안에 끝난다. 50건 중 다른 민원과 겹치는 단어가 있는 46건이 분석되고, 대시보드에 토픽 7개(여권·발급, 소상공인·지원금, 어린이집·아이 등)와 유사 민원 묶음 9개가 나온다. 민원 상세에서는 같은 이슈의 민원이 유사 민원으로 나온다. 토픽은 비중이 가장 큰 민원이 없는 토픽을 빼므로 데이터에 따라 7개보다 적게 나올 수 있다. 민원 1,000건(60자쯤)이면 토픽·군집을 함께 돌려도 12초쯤 걸린다 (제한 시간 30초, `docs/experiments/03-topic-cluster.md`).
 
 ## 8단계. 통합 실행
 

@@ -27,3 +27,12 @@ model-service:
   connect-timeout: 1s
   # 호출 전체 제한 시간 (연결·응답 포함). 넘으면 분류 실패(FAILED)로 저장하고 등록은 성공시킨다.
   timeout: 3s
+
+# 토픽·군집 분석 (7단계). model-service 주소는 위의 model-service.url을 같이 쓴다.
+analysis:
+  # 분석에 쓰는 민원 수 상한 (최근 등록된 민원부터, 1~2,000). model-service는 한 번에 2,000건까지 받는다.
+  max-complaints: 1000
+  connect-timeout: 1s
+  # 분석 호출 전체 제한 시간 (최대 90초). 분류(3초)보다 오래 걸려서 따로 둔다.
+  # 이 PC에서 시연 민원 50건은 2초 안에, 1,000건은 토픽·군집을 함께 돌려도 12초쯤에 끝난다.
+  timeout: 30s

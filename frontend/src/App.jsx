@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, clearToken, getToken, setUnauthorizedHandler } from './api.js'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -22,6 +22,8 @@ function tabFromHash() {
 
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(Boolean(getToken()))
+  // 401 처리가 지금 로그인 상태를 바로 알 수 있게 따로 둔다 (state는 다음 렌더링에야 바뀐다).
+  const loggedInRef = useRef(loggedIn)
   const [me, setMe] = useState(null)
   const [tab, setTab] = useState(tabFromHash)
   const [notice, setNotice] = useState('')
@@ -32,6 +34,12 @@ export default function App() {
 
   useEffect(() => {
     setUnauthorizedHandler((code) => {
+      // 이미 로그인 화면이면(로그아웃했거나 앞의 401로 이미 돌아왔으면) 그 전에 보낸 요청의 401은 무시한다.
+      // 늦게 온 401이 '로그인이 만료되었습니다' 안내를 덮어쓰거나, 스스로 로그아웃했는데 안내가 뜨지 않게 하기 위해서다.
+      if (!loggedInRef.current) {
+        return
+      }
+      loggedInRef.current = false
       clearToken()
       setMe(null)
       setLoggedIn(false)
@@ -58,11 +66,13 @@ export default function App() {
   }, [me])
 
   function login() {
+    loggedInRef.current = true
     setNotice('')
     setLoggedIn(true)
   }
 
   function logout() {
+    loggedInRef.current = false
     clearToken()
     setMe(null)
     setDraft(EMPTY_DRAFT)

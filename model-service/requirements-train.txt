@@ -1,5 +1,4 @@
 # 모델을 학습할 때만 쓰는 패키지. 서버 실행(requirements.txt)에는 필요 없다.
 -r requirements.txt
 pandas==3.1.2
-scikit-learn==1.9.1
 matplotlib==3.11.2

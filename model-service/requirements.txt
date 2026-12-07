@@ -3,3 +3,9 @@ uvicorn[standard]==0.30.6
 # 학습(이 PC)과 서빙(Docker)에 같은 버전을 쓴다. 저장한 모델은 학습 때와 같은 Keras 버전으로 불러와야 한다.
 tensorflow-cpu==2.21.0
 keras==3.15.1
+# 7단계 토픽(LDA)·군집(TF-IDF + KMeans) 분석. kiwipiepy는 한국어 형태소 분석기(명사 뽑기)이고,
+# 설치할 때 모델 파일(kiwipiepy_model, 약 90MB)을 함께 받는다.
+scikit-learn==1.9.1
+kiwipiepy==0.25.1
+# 모델 파일 버전이 바뀌면 문장을 나누는 결과(명사, 토픽 키워드)가 달라질 수 있어 함께 고정한다.
+kiwipiepy_model==0.25.0

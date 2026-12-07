@@ -2,7 +2,9 @@
  * complaint 모듈: 민원 등록·목록·상세와 분류 결과 저장.
  *
  * <p>다른 모듈에 공개하는 것은 이 패키지의 {@link com.complaintplatform.complaint.ComplaintService}와
- * {@link com.complaintplatform.complaint.ComplaintStats}뿐이다 (6단계 대시보드를 위해 만들었다).
+ * 그 인터페이스가 주고받는 레코드({@link com.complaintplatform.complaint.ComplaintStats},
+ * {@link com.complaintplatform.complaint.ComplaintText}, {@link com.complaintplatform.complaint.ComplaintBrief})뿐이다.
+ * 6단계 대시보드 통계와 7단계 토픽·군집 분석(민원 글, 유사 민원 목록)을 위해 만들었다.
  * 하위 패키지(api, application, domain, infrastructure)는 complaint 모듈 내부 전용이며,
  * 다른 모듈은 Complaint 엔티티와 ComplaintRepository를 직접 쓰지 않는다.
  *
