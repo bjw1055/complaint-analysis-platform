@@ -1,8 +1,10 @@
 /**
  * complaint 모듈: 민원 등록·목록·상세와 분류 결과 저장.
  *
- * <p>하위 패키지(api, application, domain, infrastructure)는 complaint 모듈 내부 전용이다.
- * 다른 모듈에 공개하는 인터페이스는 아직 없다 (7단계에서 analysis 모듈용 Service를 이 패키지에 만든다).
+ * <p>다른 모듈에 공개하는 것은 이 패키지의 {@link com.complaintplatform.complaint.ComplaintService}와
+ * {@link com.complaintplatform.complaint.ComplaintStats}뿐이다 (6단계 대시보드를 위해 만들었다).
+ * 하위 패키지(api, application, domain, infrastructure)는 complaint 모듈 내부 전용이며,
+ * 다른 모듈은 Complaint 엔티티와 ComplaintRepository를 직접 쓰지 않는다.
  *
  * <p>소유 테이블: complaints. 작성자는 user_id 값만 저장하고(FK·JOIN 없음),
  * 사용자 정보가 필요하면 {@link com.complaintplatform.user.UserService}로만 조회한다.

@@ -101,11 +101,18 @@ uv run python -m training.train_textbook   # 데이터 내려받기 → 학습 �
 
 그 다음 model-service의 `/predict`를 실제 모델로 바꾼다. 서버 시작 시 모델을 한 번만 불러온다.
 
-확인: `/predict`에 민원 제목과 내용을 보내면 내용에 맞는 분야와 실제 모델 버전(`bilstm-120-v1`)이 나온다. 4단계를 마친 뒤에는 등록한 민원에 이 값이 저장되는지 본다.
+확인: `/predict`에 민원 제목과 내용을 보내면 내용에 맞는 분야와 실제 모델 버전(`bilstm-120-v1`, AI Hub 데이터로 바꾼 뒤에는 `bilstm-aihub-v1`)이 나온다. 4단계를 마친 뒤에는 등록한 민원에 이 값이 저장되는지 본다.
 
 과적합 판단: 학습·검증 정확도 차이가 크면(계획서 목표 5%p 이내) AI Hub 「민원 업무 자동화 인공지능 언어 데이터」로 교체한다.
 - AI Hub 데이터는 약관상 재배포와 국외 반출이 금지다. 레포, Docker 이미지, 해외 클라우드(Colab 등)에 두지 않고, 이 PC의 레포 밖 폴더에 두고 학습한다.
 - 같은 원문을 바꿔 쓴 문장이 많으므로 학습·검증 데이터는 원문 단위로 나눈다. 무작위로 나누면 검증 정확도가 부풀려진다.
+
+결과: 교재 모델의 차이가 22.7%p라 AI Hub 데이터로 다시 학습했다 (`docs/experiments/02-aihub-bilstm.md`, 차이 10.1%p). 2026-12-03부터 `/predict`의 기본 모델은 `bilstm-aihub-v1`이고, 환경변수 `MODEL_DIR`로 교재 모델로 되돌릴 수 있다.
+
+```bash
+cd model-service
+uv run python -m training.train_aihub --data-dir "<AI Hub 폴더>/01.데이터"   # 레포 밖에 둔 AI Hub zip을 직접 읽는다
+```
 
 ## 6단계. React 화면 (VS Code)
 
@@ -115,7 +122,13 @@ docs/design/wireframe.png 의 3개 화면(민원 등록, 목록·상세, 대시�
 API는 backend(localhost:8080)를 호출하고 JWT는 로그인 후 저장해서 요청 헤더에 붙여줘.
 ```
 
-backend에 개발용 CORS 설정(localhost:5173 허용)이 필요하다.
+개발 서버(5173)가 `/api` 요청을 backend로 넘기므로(`frontend/vite.config.js`의 proxy) CORS 설정은 필요 없다. backend 주소를 바꾸려면 환경변수 `BACKEND_URL`을 준다.
+
+```bash
+cd frontend
+npm install        # 처음 한 번, package.json이 바뀔 때마다
+npm run dev        # http://localhost:5173
+```
 
 확인: 화면에서 회원가입 → 로그인 → 민원 등록 → 분류 결과 확인 → 목록 조회가 된다.
 
@@ -123,10 +136,9 @@ backend에 개발용 CORS 설정(localhost:5173 허용)이 필요하다.
 
 - model-service: `/topics`(LDA), `/clusters`(TF-IDF + KMeans, 실루엣 계수) 실제 구현
 - backend analysis 모듈: `POST /api/analysis`가 `PENDING`으로 저장하고 jobId를 바로 반환 → `@Async`로 model-service 호출 → 결과를 `DONE`으로 저장
-- `GET /api/dashboard/stats`: 분야별 건수, 분류 완료율
+- `GET /api/dashboard/stats`: 분야별 건수, 분류 완료율, 이번 달 민원 수 (6단계 대시보드 화면을 위해 앞당겨 구현함). 대시보드의 "최다 분야"는 `categoryCounts`의 첫 항목이다.
 - 와이어프레임에 있지만 아직 API로 정하지 않은 것 (7단계 계획 때 함께 정한다)
   - 상세의 "유사 민원 N건 보기": 군집 결과를 민원 id와 함께 저장해야 한다. complaint 모듈이 공개하는 Service가 민원 내용을 id와 함께 넘긴다.
-  - 대시보드의 "이번 달 민원", "최다 분야"
   - 대시보드의 주요 토픽: 가장 최근 분석 결과를 가져오는 API가 필요하다 (지금은 jobId로만 조회할 수 있다).
 
 확인: 분석 요청 후 상태가 `PENDING` → `DONE`으로 바뀌고 대시보드에 토픽이 표시된다.

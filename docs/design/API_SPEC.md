@@ -23,14 +23,16 @@
 
 | 메서드 | 경로 | 요청 | 응답 |
 | --- | --- | --- | --- |
-| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "행정", "confidence": 0.9168, "model_version": "bilstm-120-v1" }` |
+| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "행정", "confidence": 0.5047, "model_version": "bilstm-aihub-v1" }` |
 | POST | `/topics` | `{ "texts": [...], "n_topics": 5 }` | `{ "topics": [ { "topic": 0, "keywords": ["버스", "배차"] } ] }` |
 | POST | `/clusters` | `{ "texts": [...], "k": 4 }` | `{ "labels": [0, 2, 1], "silhouette": 0.31 }` |
 | GET | `/health` | – | `{ "status": "ok" }` |
 
 `category` 값은 학습 데이터의 레이블을 따른다. 데이터셋을 바꾸면 목록이 바뀌므로 backend·frontend에서 분야 이름을 하드코딩하지 않는다.
 
-`/predict`는 민원의 제목(`title`)과 내용(`content`)을 받는다. backend는 개인정보를 가린 뒤 저장한 제목과 내용을 그대로 보낸다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (지금 모델 `bilstm-120-v1`은 교재처럼 제목과 내용을 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
+`/predict`는 민원의 제목(`title`)과 내용(`content`)을 받는다. backend는 개인정보를 가린 뒤 저장한 제목과 내용을 그대로 보낸다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (모델 폴더 `config.json`의 `document_separator`. 지금 모델 `bilstm-aihub-v1`은 제목과 내용을 공백 하나로 이어 붙이고, 교재 모델 `bilstm-120-v1`은 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
+
+모델은 문서의 앞쪽 일부만 본다. 지금 모델 `bilstm-aihub-v1`은 앞쪽 60단어(제목 포함)로 분류하고, 그 뒤의 내용은 분류에 쓰지 않는다. 자르는 방향은 모델 폴더 `config.json`의 `truncating`이다 (`post`: 앞쪽을 남김. 교재 모델은 500단어까지 보고 `pre`).
 
 ## 요청·응답 예시
 
@@ -81,8 +83,8 @@
   "content": "주민센터에 가지 않고 인터넷으로 주민등록등본을 발급받을 수 있나요",
   "status": "CLASSIFIED",
   "category": "행정",
-  "confidence": 0.9168,
-  "modelVersion": "bilstm-120-v1",
+  "confidence": 0.5047,
+  "modelVersion": "bilstm-aihub-v1",
   "createdAt": "2026-12-03T09:12:00"
 }
 ```
@@ -103,7 +105,7 @@
 {
   "content": [
     { "id": 42, "title": "주민등록등본 발급 방법", "status": "CLASSIFIED", "category": "행정",
-      "confidence": 0.9168, "createdAt": "2026-12-03T09:12:00" }
+      "confidence": 0.5047, "createdAt": "2026-12-03T09:12:00" }
   ],
   "page": 0,
   "size": 20,
@@ -132,6 +134,23 @@
 ### GET /api/complaints/{id}
 
 응답은 `POST /api/complaints`의 응답과 같은 형식이다. 없는 민원이면 404 `COMPLAINT_NOT_FOUND`다.
+
+### GET /api/dashboard/stats
+
+```json
+// 응답 200
+{
+  "totalCount": 23,
+  "thisMonthCount": 23,
+  "classifiedCount": 22,
+  "classificationRate": 0.9565,
+  "categoryCounts": [ { "category": "행정", "count": 16 }, { "category": "경제", "count": 6 } ]
+}
+```
+
+- `thisMonthCount`: 이번 달 1일 0시(서버 시간 기준)부터 등록된 민원 수
+- `classificationRate`: 분류 완료(`CLASSIFIED`) 비율, 0~1. 민원이 없으면 0이다.
+- `categoryCounts`: 분야별 민원 수. 많은 순서이고, 분류되지 않은 민원은 빠진다. 대시보드의 "최다 분야"는 첫 항목이다.
 
 ### POST /api/analysis → GET /api/analysis/{jobId}
 
