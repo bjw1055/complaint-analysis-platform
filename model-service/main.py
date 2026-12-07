@@ -14,8 +14,9 @@ from pydantic import BaseModel
 
 from classifier import Classifier, NoWordsError
 
-# 서빙할 모델 폴더. 다른 모델을 쓰려면 환경변수 MODEL_DIR로 바꾼다.
-MODEL_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).resolve().parent / "models" / "bilstm-120-v1"))
+# 서빙할 모델 폴더. 기본은 AI Hub 데이터로 다시 학습한 모델(실험 02)이다.
+# 교재 모델로 되돌리려면 환경변수 MODEL_DIR에 models/bilstm-120-v1 경로를 준다.
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).resolve().parent / "models" / "bilstm-aihub-v1"))
 
 
 @asynccontextmanager
