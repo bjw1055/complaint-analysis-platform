@@ -172,9 +172,52 @@ uv run python training/eval_analysis.py
 
 ## 8단계. 통합 실행
 
-docker-compose의 backend, model-service, frontend 주석을 풀고 각 Dockerfile을 만든다.
+전체(mysql, model-service, backend, frontend)를 docker compose로 함께 띄운다. 화면은 http://localhost:3000 이다.
 
-확인: `docker compose up --build` 한 번으로 전체가 뜨고 시연 순서(회원가입 → 로그인 → 민원 등록 → 분류 → 대시보드 → 분석)가 끝까지 된다.
+```bash
+docker compose up --build -d --wait   # 처음, 그리고 코드를 바꾼 뒤(git pull 포함): 이미지를 만들고 넷 다 준비될 때까지 기다린다
+docker compose up -d --wait           # 시연 때: 이미 만든 이미지로 띄운다 (인터넷이 없어도 된다)
+docker compose ps -a                  # 상태 보기 (-a가 없으면 꺼진 컨테이너는 안 보인다)
+docker compose logs -f backend        # 로그 보기
+docker compose down                   # 끄기 (DB 데이터는 남는다)
+```
+
+- 화면은 frontend 이미지의 nginx가 내보낸다. nginx가 `/api` 요청을 backend로 넘기므로 브라우저에는 화면과 API가 같은 주소로 보여서 CORS 설정이 필요 없다 (개발 때 vite 프록시와 같은 방식, `frontend/nginx.conf`). index.html은 열 때마다 바뀌었는지 묻게 해서(`Cache-Control: no-cache`) 다시 빌드한 뒤에도 예전 화면이 뜨지 않는다.
+- 밖에 여는 포트는 화면(3000)과 DB(3307)뿐이고 둘 다 이 PC에서만 접속된다. backend·model-service는 컨테이너끼리만 통신하므로 로컬 개발 서버(8080·8000·5173)와 포트는 겹치지 않는다. `backend/http/*.http`를 도커의 backend에 보내려면 주소를 `http://localhost:3000`으로 바꾼다.
+- 다만 도커의 backend와 로컬 backend(8080)는 같은 DB를 쓰므로 함께 켜지 않는다. backend는 서버가 한 대라고 보고 시작할 때 진행 중인 분석 작업을 모두 `FAILED`로 바꾸므로, 한쪽이 다시 켜지면 다른 쪽이 돌리던 분석이 "서버가 다시 시작되어 분석이 중단되었습니다"로 끝난다. 도커로 띄우기 전에 로컬 backend를 끄고, 다시 로컬로 개발할 때는 `docker compose stop frontend backend model-service`로 DB만 남긴다.
+- 뜨는 순서는 mysql·model-service → backend → frontend다. backend는 model-service가 모델을 다 불러올 때까지 기다리지만, model-service가 끝내 뜨지 못해도 backend는 뜬다 (`required: false`). 그동안 등록한 민원은 분류만 `FAILED`가 된다. 이때 `--wait`는 넷 다 떠야 성공으로 보므로, 화면이 떠 있어도 `container ...-model-service-1 exited (1)`을 내고 실패(종료 코드 1)로 끝난다. `docker compose ps -a`와 `docker compose logs model-service`로 원인을 보고, 고친 뒤 같은 명령을 다시 실행하면 model-service만 다시 만든다. backend는 다시 켜지 않아도 그 뒤에 등록하는 민원부터 분류한다. 그동안 `FAILED`가 된 민원은 다시 분류되지 않으므로 시연 민원은 model-service가 뜬 뒤에 넣는다.
+- backend가 뜨지 못하면(예: DB를 처음 만든 뒤 `.env`의 `DB_PASSWORD`를 바꿈) `--wait`가 `container ...-backend-1 is unhealthy`로 끝난다. 원인은 `docker compose logs backend`로 본다. backend는 실행 중에 비정상 종료되면 3번까지 다시 띄운다.
+- mysql 상태 확인은 TCP(`-h 127.0.0.1`)로 한다. 처음 띄울 때 DB를 만드는 동안 뜨는 임시 서버는 소켓으로만 받아서, 소켓으로 확인하면 준비가 끝나기 전에 healthy가 될 수 있다. 그 대신 DB를 만드는 동안은 확인이 실패하므로 처음 60초의 실패는 세지 않는다 (`start_period`). 이 설정이 바뀌었으므로 8단계 뒤 처음 띄우면 compose가 mysql 컨테이너를 알아서 다시 만든다 (따로 할 일은 없고 DB 데이터도 그대로다).
+- 이미지 버전은 확인한 버전으로 고정한다 (JDK·JRE 21.0.13.1, Python 3.11.18, Node 26.13.1, nginx 1.30 계열). mysql은 `mysql:8.0` 그대로 둔다. 이미 만든 DB 데이터보다 낮은 버전으로 고정하면 DB가 뜨지 않을 수 있어서다.
+- `--build`는 바뀐 것이 없어도 베이스 이미지(eclipse-temurin, python, node, nginx)를 Docker Hub에 확인하러 가서, 인터넷이 안 되면 캐시가 다 있어도 실패하고 아무것도 뜨지 않는다. 시연 PC에서는 `--build` 없이 띄운다. 인터넷 없이 다시 빌드해야 할 수도 있으면 베이스 이미지를 미리 받아 둔다. `docker pull`은 이미지를 하나씩 받는다 (Git Bash: `for i in eclipse-temurin:21.0.13.1_2-jdk eclipse-temurin:21.0.13.1_2-jre python:3.11.18-slim node:26.13.1-alpine nginx:1.30-alpine; do docker pull $i; done`).
+- backend 이미지는 테스트를 돌리지 않고 jar만 만든다 (테스트는 로컬에서 `./gradlew test`). Gradle과 라이브러리는 빌드 캐시에 받아 두므로 소스만 고쳐 다시 빌드하면 새로 받지 않는다.
+- model-service 이미지에는 코드와 `models/`(모델 파일)만 들어간다. 학습 데이터는 넣지 않는다.
+
+시연 민원은 화면 주소로 등록한다 (도커로만 띄우면 backend의 8080은 밖에 열리지 않는다). 주소는 `localhost`가 아니라 `127.0.0.1`로 준다. 화면 포트는 127.0.0.1에만 열려 있어서, Windows의 파이썬은 `localhost`를 `::1`로 먼저 연결하려다 요청마다 2초씩 기다린다 (브라우저는 느려지지 않는다).
+
+```bash
+python scripts/seed_demo.py --base-url http://127.0.0.1:3000/api --email demo@example.com --password <비밀번호> --name 시연용
+```
+
+확인: `docker compose up --build -d --wait` 한 번으로 전체가 뜨고 시연 순서(회원가입 → 로그인 → 민원 등록 → 분류 → 대시보드 → 분석)가 끝까지 된다.
+
+결과 (2026-12-07):
+
+- 처음 빌드는 이 PC에서 5분쯤 걸렸다 (대부분 model-service의 TensorFlow 설치). 이미지가 있으면 빈 DB로 띄우는 데 33초, backend 소스만 고쳐 다시 빌드하는 데 15초 걸린다.
+- 화면에서 시연 순서가 끝까지 된다 (`localhost`, `127.0.0.1` 모두). 빈 DB에서는 대시보드에 "아직 분석 결과가 없습니다"가 나오고, 시연 민원 50건을 넣고 분석을 실행하면 토픽 7개와 유사 민원 묶음 9개가 나온다.
+- model-service를 일부러 실패시키면 `--wait`는 실패로 끝나지만 backend와 화면은 떠 있고, 민원은 등록되며 분류만 `FAILED`가 된다. model-service가 다시 뜨면 backend를 다시 켜지 않아도 그 뒤에 등록한 민원은 분류된다 (먼저 `FAILED`가 된 민원은 그대로다).
+- backend의 DB 비밀번호를 일부러 틀리게 하면 `--wait`가 1분 안에 실패로 끝나고, backend는 3번 다시 시도한 뒤 멈춘다.
+- backend를 다시 띄워 컨테이너 주소가 바뀌어도 nginx가 따라간다. backend가 꺼져 있는 동안 `/api`는 5초 안에 오류(502·504)를 돌려준다.
+- 이미지 크기는 frontend 102MB, backend 572MB, model-service 2.74GB다.
+- 민원 1,000건의 분석 시간 (토픽 + 군집, 시연 민원을 이어 붙여 길이를 바꿨다):
+
+| 민원 평균 길이 | 도커 | 로컬 |
+| --- | --- | --- |
+| 62자 | 9.1초 + 1.6초 | 10.3초 + 1.7초 |
+| 211자 | 17.7초 + 3.9초 | 19.7초 + 5.1초 |
+| 410자 | 31.2초 + 8.3초 | 36.6초 + 7.6초 |
+
+긴 민원(평균 400자쯤)이 1,000건 쌓이면 토픽 분석이 제한 시간(30초)을 넘어 `FAILED`가 될 수 있다. 시연 민원 50건은 2초 안에 끝나므로 시연에는 영향이 없다. 실제로 그렇게 되면 `backend/src/main/resources/application.yml`의 `analysis.timeout`(최대 90초)을 늘리거나 `analysis.max-complaints`를 줄이고 `--build`로 다시 띄운다 (application.yml은 backend 이미지의 jar 안에 들어간다). 도커에서만 바꾸려면 `docker-compose.yml`의 backend `environment:`에 `ANALYSIS_TIMEOUT: 60s`를 넣고 `docker compose up -d --wait`로 다시 띄운다 (`docker compose restart`로는 바뀐 설정이 적용되지 않는다). `.env`에 적으면 backend에 전달되지 않는다.
 
 ## 9단계. (선택) MSA 전환
 

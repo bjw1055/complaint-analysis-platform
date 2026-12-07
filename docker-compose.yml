@@ -1,4 +1,8 @@
-# 8단계: mysql + model-service + backend를 함께 띄운다. frontend는 6단계를 마친 뒤 주석을 푼다.
+# 8단계: 전체(mysql, model-service, backend, frontend)를 함께 띄운다. 화면은 http://localhost:3000
+# 밖에 여는 포트는 화면(3000)과 개발용 DB(3307)뿐이고 둘 다 이 PC에서만 접속된다.
+# backend·model-service는 컨테이너끼리만 통신하므로 로컬에서 띄운 서버(8080·8000·5173)와 포트는 겹치지 않는다.
+# 다만 로컬 backend와 같은 DB를 쓰므로 함께 켜지 않는다 (backend는 시작할 때 진행 중인 분석 작업을 모두 FAILED로 바꾼다).
+# 로컬 개발 때처럼 DB만 띄우려면: docker compose up -d mysql (전체가 떠 있으면 docker compose stop frontend backend model-service)
 services:
   mysql:
     image: mysql:8.0
@@ -14,13 +18,17 @@ services:
       - mysql-data:/var/lib/mysql
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      # TCP(127.0.0.1)로 확인한다. 처음 띄울 때 DB를 만드는 동안 뜨는 임시 서버는 소켓으로만 받아서,
+      # 소켓(localhost)으로 확인하면 준비가 끝나기 전에 healthy가 될 수 있다.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       retries: 10
+      # 그래서 DB를 만드는 동안(이 PC에서 20~35초)은 확인이 실패한다. 처음 60초의 실패는 세지 않아 느린 PC에서도 기다린다.
+      start_period: 60s
 
   backend:
     build: ./backend
-    ports: ["8080:8080"]
+    expose: ["8080"]            # 밖에 열지 않는다. 화면(nginx)이 /api 요청을 넘겨 준다.
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/complaint_platform
       SPRING_DATASOURCE_USERNAME: app_svc
@@ -31,7 +39,17 @@ services:
     depends_on:
       mysql: { condition: service_healthy }
       # 모델을 다 불러온 뒤에 backend를 띄운다. 그 전에 들어온 민원은 FAILED로 저장되기 때문이다.
-      model-service: { condition: service_healthy }
+      # model-service가 끝내 뜨지 못해도(required: false) backend는 띄운다. 분류만 FAILED가 되고 등록은 된다.
+      model-service: { condition: service_healthy, required: false }
+    healthcheck:
+      # 로그인이 필요한 주소라 401이 오면 서버가 뜬 것이다 (curl은 응답이 오기만 하면 0으로 끝난다).
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8080/api/dashboard/stats"]
+      interval: 5s
+      retries: 30
+      start_period: 20s
+    # 실행 중에 비정상 종료되면 다시 띄운다 (DB를 기다리는 것은 depends_on이 한다).
+    # 비밀번호 오류처럼 매번 실패하면 3번까지만 다시 띄우고 멈춘다 (docker compose ps -a에 Exited로 보인다).
+    restart: on-failure:3
 
   model-service:
     build: ./model-service      # FastAPI + 모델 파일. 외부에 포트를 열지 않는다.
@@ -43,10 +61,14 @@ services:
       retries: 12
       start_period: 30s
 
-  # frontend:
-  #   build: ./frontend
-  #   ports: ["3000:80"]
-  #   depends_on: [backend]
+  frontend:
+    build: ./frontend           # 빌드한 화면을 nginx가 내보내고 /api는 backend로 넘긴다 (frontend/nginx.conf).
+    ports:
+      - "127.0.0.1:3000:80"     # 이 PC에서만 접속할 수 있게 한다.
+    environment:
+      TZ: Asia/Seoul            # 접속 로그 시각을 backend·MySQL과 같은 시간대로 맞춘다.
+    depends_on:
+      backend: { condition: service_healthy }
 
 volumes:
   mysql-data:

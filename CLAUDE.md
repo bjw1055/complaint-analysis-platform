@@ -17,9 +17,10 @@
 | --- | --- | --- | --- |
 | `backend/` | Spring Boot (Java 21), 모듈러 모놀리스 | 8080 | 회원·인증(JWT), 민원, 분석 작업, 대시보드 |
 | `model-service/` | FastAPI (Python 3.11, TensorFlow) | 8000 | BiLSTM 분류, LDA 토픽, KMeans 군집 |
-| `frontend/` | React (Vite) | 5173 (개발) | 민원 등록, 목록·상세, 대시보드 |
+| `frontend/` | React (Vite) | 5173 (개발), 3000 (도커) | 민원 등록, 목록·상세, 대시보드 |
 
 DB: MySQL 8 하나, database 1개(`complaint_platform`). docker-compose로 실행.
+도커로 전체를 띄우면(8단계) 밖에 여는 포트는 화면(3000)과 DB(3307)뿐이다. 화면의 nginx가 `/api` 요청을 backend로 넘기고, backend·model-service는 컨테이너끼리만 통신한다. 도커 backend와 로컬 backend(8080)는 같은 DB를 쓰므로 함께 켜지 않는다.
 
 ## 반드시 지킬 규칙 (나중에 MSA로 나누기 위한 것)
 
@@ -53,4 +54,8 @@ DB: MySQL 8 하나, database 1개(`complaint_platform`). docker-compose로 실�
 cp .env.example .env          # 최초 1회
 docker compose up -d mysql    # DB 기동
 docker compose down -v        # DB 초기화 (init.sql 재적용)
+docker compose up --build -d --wait   # 전체 실행, 처음과 코드를 바꾼 뒤 (화면 http://localhost:3000)
+docker compose up -d --wait           # 전체 실행, 이미 만든 이미지로 (시연 때, 인터넷 없이도 된다)
+docker compose down                   # 전체 끄기 (DB 데이터는 남는다)
+docker compose stop frontend backend model-service   # 로컬 개발로 돌아갈 때 (DB만 남긴다)
 ```
