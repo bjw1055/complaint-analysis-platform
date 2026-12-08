@@ -1,0 +1,25 @@
+{
+  "model_version": "bilstm-aihub18-v2",
+  "max_length": 60,
+  "padding": "post",
+  "truncating": "post",
+  "training_truncating": "pre",
+  "num_words": 20000,
+  "oov_token": "<oov>",
+  "document_separator": " ",
+  "input_text": "민원 제목과 내용을 공백 하나로 이어 붙인 문자열 (학습 문장은 제목 없는 민원 문장 하나)",
+  "trained_on": {
+    "data": "AI Hub 「민원 업무 자동화 인공지능 언어 데이터」 중 18개 분야 전체 (NIA 사업 결과물, aihub.or.kr)",
+    "url": "https://www.aihub.or.kr/aihubdata/data/view.do?currMenu=115&topMenu=100&aihubDataSe=data&dataSetSn=619",
+    "split": "원문(그룹) 단위 8:1:1, 학습은 TL1 문장만",
+    "rows": 820116,
+    "train_size": 640136,
+    "val_size": 89931,
+    "test_size": 90049
+  },
+  "framework": {
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1"
+  },
+  "trained_at": "2026-12-08T19:22:23"
+}

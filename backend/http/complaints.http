@@ -1,7 +1,7 @@
 # DEV_GUIDE 4단계 확인용 (IntelliJ HTTP Client). backend와 model-service를 실행한 뒤 위에서부터 차례로 실행한다.
 # 먼저 auth.http의 1~2번(회원가입, 로그인)을 실행해서 accessToken을 받아 둔다.
 
-### 1. 민원 등록 → 201, status CLASSIFIED, modelVersion bilstm-aihub-v1
+### 1. 민원 등록 → 201, status CLASSIFIED, modelVersion bilstm-aihub18-v2
 POST http://localhost:8080/api/complaints
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json

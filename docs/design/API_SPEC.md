@@ -25,16 +25,16 @@
 
 | 메서드 | 경로 | 요청 | 응답 |
 | --- | --- | --- | --- |
-| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "행정", "confidence": 0.5047, "model_version": "bilstm-aihub-v1" }` |
+| POST | `/predict` | `{ "title": "...", "content": "..." }` | `{ "category": "행정", "confidence": 0.5047, "model_version": "bilstm-aihub18-v2" }` |
 | POST | `/topics` | `{ "documents": [ { "title": "...", "content": "..." } ], "n_topics": 7 }` | `{ "topics": [ { "topic": 2, "keywords": ["여권", "발급"], "count": 8 } ], "documents": 46 }` |
 | POST | `/clusters` | `{ "documents": [ { "title": "...", "content": "..." } ], "k": null }` | `{ "k": 9, "silhouette": 0.3404, "documents": 46, "labels": [0, -1, 5], "clusters": [ { "cluster": 0, "keywords": ["여권", "재발급"], "count": 8 } ], "neighbors": [ [ { "index": 24, "similarity": 0.6238 } ], [], [] ] }` |
 | GET | `/health` | – | `{ "status": "ok" }` |
 
 `category` 값은 학습 데이터의 레이블을 따른다. 데이터셋을 바꾸면 목록이 바뀌므로 backend·frontend에서 분야 이름을 하드코딩하지 않는다.
 
-`/predict`는 민원의 제목(`title`)과 내용(`content`)을 받는다. backend는 개인정보를 가린 뒤 저장한 제목과 내용을 그대로 보낸다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (모델 폴더 `config.json`의 `document_separator`. 지금 모델 `bilstm-aihub-v1`은 제목과 내용을 공백 하나로 이어 붙이고, 교재 모델 `bilstm-120-v1`은 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
+`/predict`는 민원의 제목(`title`)과 내용(`content`)을 받는다. backend는 개인정보를 가린 뒤 저장한 제목과 내용을 그대로 보낸다. 모델에 넣을 문서는 model-service가 학습 때와 같은 방법으로 만든다 (모델 폴더 `config.json`의 `document_separator`. AI Hub 모델(`bilstm-aihub-v1`, 지금 모델 `bilstm-aihub18-v2`)은 제목과 내용을 공백 하나로 이어 붙이고, 교재 모델 `bilstm-120-v1`은 공백 없이 이어 붙인다). 그래서 모델을 바꿔도 backend는 고치지 않는다. 제목과 내용에 단어가 하나도 없으면(둘 다 비었거나 기호나 공백뿐인 경우) 422를 돌려준다.
 
-모델은 문서의 앞쪽 일부만 본다. 지금 모델 `bilstm-aihub-v1`은 앞쪽 60단어(제목 포함)로 분류하고, 그 뒤의 내용은 분류에 쓰지 않는다. 자르는 방향은 모델 폴더 `config.json`의 `truncating`이다 (`post`: 앞쪽을 남김. 교재 모델은 500단어까지 보고 `pre`).
+모델은 문서의 앞쪽 일부만 본다. 지금 모델 `bilstm-aihub18-v2`는 앞쪽 60단어(제목 포함)로 분류하고, 그 뒤의 내용은 분류에 쓰지 않는다. 자르는 방향은 모델 폴더 `config.json`의 `truncating`이다 (`post`: 앞쪽을 남김. 교재 모델은 500단어까지 보고 `pre`).
 
 `/topics`(LDA)와 `/clusters`(TF-IDF + KMeans)는 민원 목록(`documents`, 1~2,000건)을 받는다. 계산은 `model-service/analysis.py`에 있다.
 
@@ -95,7 +95,7 @@
   "status": "CLASSIFIED",
   "category": "행정",
   "confidence": 0.5047,
-  "modelVersion": "bilstm-aihub-v1",
+  "modelVersion": "bilstm-aihub18-v2",
   "createdAt": "2026-12-03T09:12:00"
 }
 ```

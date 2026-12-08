@@ -107,7 +107,7 @@ uv run python -m training.train_textbook   # 데이터 내려받기 → 학습 �
 - AI Hub 데이터는 약관상 재배포와 국외 반출이 금지다. 레포, Docker 이미지, 해외 클라우드(Colab 등)에 두지 않고, 이 PC의 레포 밖 폴더에 두고 학습한다.
 - 같은 원문을 바꿔 쓴 문장이 많으므로 학습·검증 데이터는 원문 단위로 나눈다. 무작위로 나누면 검증 정확도가 부풀려진다.
 
-결과: 교재 모델의 차이가 22.7%p라 AI Hub 데이터로 다시 학습했다 (`docs/experiments/02-aihub-bilstm.md`, 차이 10.1%p). 2026-12-03부터 `/predict`의 기본 모델은 `bilstm-aihub-v1`이고, 환경변수 `MODEL_DIR`로 교재 모델로 되돌릴 수 있다.
+결과: 교재 모델의 차이가 22.7%p라 AI Hub 데이터로 다시 학습했다 (`docs/experiments/02-aihub-bilstm.md`, 차이 10.1%p). 2026-12-03부터 `/predict`의 기본 모델은 `bilstm-aihub-v1`이었고, 2026-12-08부터는 AI Hub 18개 분야 전체로 학습한 `bilstm-aihub18-v2`다 (`docs/experiments/05-aihub18-vocab20k.md`). 환경변수 `MODEL_DIR`로 3개 분야 모델이나 교재 모델로 되돌릴 수 있다.
 
 ```bash
 cd model-service

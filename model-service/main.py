@@ -15,9 +15,9 @@ from pydantic import BaseModel, Field
 import analysis
 from classifier import Classifier, NoWordsError
 
-# 서빙할 모델 폴더. 기본은 AI Hub 데이터로 다시 학습한 모델(실험 02)이다.
-# 교재 모델로 되돌리려면 환경변수 MODEL_DIR에 models/bilstm-120-v1 경로를 준다.
-MODEL_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).resolve().parent / "models" / "bilstm-aihub-v1"))
+# 서빙할 모델 폴더. 기본은 AI Hub 18개 분야 전체로 학습한 모델(실험 05)이다.
+# 3개 분야 모델로 되돌리려면 환경변수 MODEL_DIR에 models/bilstm-aihub-v1 경로를 준다 (교재 모델은 models/bilstm-120-v1).
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).resolve().parent / "models" / "bilstm-aihub18-v2"))
 
 
 @asynccontextmanager
