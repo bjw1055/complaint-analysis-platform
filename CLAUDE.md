@@ -58,4 +58,5 @@ docker compose up --build -d --wait   # 전체 실행, 처음과 코드를 바�
 docker compose up -d --wait           # 전체 실행, 이미 만든 이미지로 (시연 때, 인터넷 없이도 된다)
 docker compose down                   # 전체 끄기 (DB 데이터는 남는다)
 docker compose stop frontend backend model-service   # 로컬 개발로 돌아갈 때 (DB만 남긴다)
+docker compose -f docker-compose.yml -f docker-compose.public.yml up --build -d --wait   # 외부 공개 https://minlens.junwoo.shop (Cloudflare Tunnel, Access 허용 이메일만, DEV_GUIDE 참고)
 ```

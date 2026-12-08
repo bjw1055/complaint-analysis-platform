@@ -219,6 +219,47 @@ python scripts/seed_demo.py --base-url http://127.0.0.1:3000/api --email demo@ex
 
 긴 민원(평균 400자쯤)이 1,000건 쌓이면 토픽 분석이 제한 시간(30초)을 넘어 `FAILED`가 될 수 있다. 시연 민원 50건은 2초 안에 끝나므로 시연에는 영향이 없다. 실제로 그렇게 되면 `backend/src/main/resources/application.yml`의 `analysis.timeout`(최대 90초)을 늘리거나 `analysis.max-complaints`를 줄이고 `--build`로 다시 띄운다 (application.yml은 backend 이미지의 jar 안에 들어간다). 도커에서만 바꾸려면 `docker-compose.yml`의 backend `environment:`에 `ANALYSIS_TIMEOUT: 60s`를 넣고 `docker compose up -d --wait`로 다시 띄운다 (`docker compose restart`로는 바뀐 설정이 적용되지 않는다). `.env`에 적으면 backend에 전달되지 않는다.
 
+### 외부 공개 (Cloudflare Tunnel + Access)
+
+https://minlens.junwoo.shop 으로 밖에서 접속하게 한다.
+- 요청은 브라우저 → Cloudflare(HTTPS, Access 이메일 확인) → 이 PC의 cloudflared 컨테이너 → frontend(nginx) 순서로 지나간다.
+- cloudflared는 이 PC에서 Cloudflare로 나가는 연결만 쓴다. 그래서 공유기 설정이나 포트 개방이 필요 없고, 집 IP도 드러나지 않는다.
+- 접속은 Cloudflare Access로 허용한 이메일만 할 수 있다. 앱의 회원가입·로그인은 그 안에서 그대로 쓴다.
+
+처음 한 번 Cloudflare 대시보드에서 설정한다 (메뉴 이름은 바뀔 수 있다).
+
+1. 도메인 junwoo.shop을 Cloudflare(Free)에 추가한다. 가비아의 네임서버를 Cloudflare가 알려 준 두 개로 바꾸고 DNSSEC는 끈다. 도메인 상태가 Active가 될 때까지 최대 24시간 걸린다.
+2. **Access를 터널보다 먼저 만든다.** 그래야 사이트가 아무에게나 열리는 순간이 없다.
+   - Zero Trust → Access → Applications → Add an application → Self-hosted를 고르고, 도메인은 `minlens.junwoo.shop`으로 한다.
+   - 정책은 Allow로 하고, Include에 Emails로 허용할 이메일을 넣는다.
+   - 로그인 방법은 One-time PIN(이메일로 받은 코드)만 쓴다.
+     - 먼저 Zero Trust → Integrations → Identity providers에 One-time PIN이 있는지 확인하고, 없으면 추가한다.
+     - 새 계정에는 "Cloudflare" 로그인 방법만 자동으로 생길 수 있다. 이 방법은 Cloudflare 계정 구성원만 통과하므로, 다른 사람은 "Cloudflare sign-in is restricted to members of the account"가 뜨며 막힌다.
+     - 앱의 Authentication에서 "Accept all available identity providers"를 끄고 One-time PIN만 고른 뒤, Instant Auth를 켠다.
+3. 터널을 만든다.
+   - Networks → Tunnels → Create a tunnel → Cloudflared를 고르고, 이름은 `minlens`, 환경은 Docker로 한다.
+   - 화면의 명령에서 `--token` 뒤의 값을 `.env`의 `CLOUDFLARE_TUNNEL_TOKEN`에 넣는다. 토큰은 레포나 채팅에 올리지 않는다. 새어 나가면 대시보드에서 바꾼다.
+   - Routes → Published application으로 subdomain `minlens`, domain `junwoo.shop`, Service URL `http://frontend:80`을 넣는다(`https`나 `localhost`가 아니다). DNS 레코드는 자동으로 생긴다.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.public.yml up --build -d --wait   # 공개 (전체 + cloudflared)
+docker compose -f docker-compose.yml -f docker-compose.public.yml stop cloudflared       # 밖에서 못 들어오게만 막기
+docker compose -f docker-compose.yml -f docker-compose.public.yml down                   # 전체 끄기 (DB 데이터는 남는다)
+```
+
+- `docker-compose.public.yml`은 모든 서비스에 `restart: unless-stopped`와 로그 크기 제한(컨테이너마다 10MB × 3개)을 더한다. 재부팅이나 Docker Desktop 재시작 뒤에도 다시 뜨고, `stop`으로 끈 것은 그대로 둔다.
+- 사이트는 이 PC가 켜져 있을 때만 열린다.
+  - Windows 절전은 끈다.
+  - Docker Desktop은 설정에서 "Start Docker Desktop when you sign in"을 켠다.
+  - 재부팅하면 Windows에 로그인해야 Docker가 뜬다.
+- 확인 방법:
+  - 휴대폰 데이터망에서 https://minlens.junwoo.shop 을 열면 Cloudflare 이메일 확인 화면이 나와야 한다.
+  - 허용한 이메일은 코드를 입력하면 로그인 화면이 나온다.
+  - 허용하지 않은 이메일은 들어가지 못한다.
+- 허용 이메일을 더하거나 빼는 일은 Access 정책에서 한다. 코드는 바꾸지 않는다.
+  - 한 번 들어온 사람은 세션 시간(24시간) 동안 다시 묻지 않는다. 목록에서 뺀 사람을 바로 막으려면 Zero Trust의 Users에서 그 사람의 세션을 끊는다.
+  - Access의 이메일은 사이트에 들어오는 문이다. 앱 계정(예: 시연용 `demo@example.com`)은 그 뒤 MinLens 로그인 화면에서 따로 쓴다.
+
 ## 9단계. (선택) MSA 전환
 
 `docs/design/MSA_MIGRATION.md` 순서대로 진행한다. 어느 단계에서 멈춰도 동작하는 상태가 유지된다.

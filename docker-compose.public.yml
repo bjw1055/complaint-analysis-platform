@@ -1,0 +1,27 @@
+# 외부 공개용: docker-compose.yml에 겹쳐 쓴다. 평소의 docker compose up에는 영향이 없다.
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up --build -d --wait
+# Cloudflare Tunnel이 https://minlens.junwoo.shop 요청을 frontend(nginx)로 넘긴다.
+# 이 PC에서 Cloudflare로 나가는 연결만 쓰므로 공유기 설정이나 포트 개방이 필요 없다.
+# 접속은 Cloudflare Access로 허용한 이메일만 할 수 있다 (설정은 Cloudflare 대시보드에서 한다, DEV_GUIDE 참고).
+# 터널 토큰은 .env의 CLOUDFLARE_TUNNEL_TOKEN에만 둔다. 토큰이 있으면 누구나 이 터널로 접속을 받을 수 있다.
+
+x-public: &public
+  restart: unless-stopped        # 재부팅이나 Docker Desktop 재시작 뒤에도 다시 뜬다 (docker compose stop으로 끈 것은 그대로 둔다).
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }   # 컨테이너마다 로그를 최대 30MB만 남긴다.
+
+services:
+  mysql: *public
+  model-service: *public
+  backend: *public
+  frontend: *public
+
+  cloudflared:
+    <<: *public
+    image: cloudflare/cloudflared:2026.12.0
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?.env에 CLOUDFLARE_TUNNEL_TOKEN을 넣어야 합니다}
+    depends_on:
+      frontend: { condition: service_started }
