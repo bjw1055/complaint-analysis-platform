@@ -4,12 +4,14 @@ import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import ListPage from './pages/ListPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import { DashboardIcon, ListIcon, LogoIcon, LogoutIcon, PenIcon } from './icons.jsx'
 
-// 화면 전환은 주소 뒤의 #register, #list, #dashboard로 한다 (라우터 라이브러리 없이, 새로고침해도 유지).
+// 화면 전환은 주소 뒤의 #dashboard, #list, #register로 한다 (라우터 라이브러리 없이, 새로고침해도 유지).
+// 첫 번째가 처음 여는 화면이다.
 const TABS = [
-  { key: 'register', label: '민원 등록' },
-  { key: 'list', label: '민원 목록' },
-  { key: 'dashboard', label: '대시보드' },
+  { key: 'dashboard', label: '대시보드', Icon: DashboardIcon },
+  { key: 'list', label: '민원 목록', Icon: ListIcon },
+  { key: 'register', label: '민원 등록', Icon: PenIcon },
 ]
 
 // 작성 중인 민원. userId는 그 초안을 쓴 사람이다.
@@ -17,7 +19,7 @@ const EMPTY_DRAFT = { title: '', content: '', userId: null }
 
 function tabFromHash() {
   const key = window.location.hash.slice(1)
-  return TABS.some((tab) => tab.key === key) ? key : 'register'
+  return TABS.some((tab) => tab.key === key) ? key : TABS[0].key
 }
 
 export default function App() {
@@ -90,30 +92,42 @@ export default function App() {
   const shownDraft = draft.userId === myId ? draft : EMPTY_DRAFT
 
   return (
-    <div className="app">
-      <header className="topbar">
+    <div className="shell">
+      <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          민원 분석 플랫폼
+          <LogoIcon />
+          <div>
+            <div className="brand-name">MinLens</div>
+            <div className="brand-sub">민원 분석 플랫폼</div>
+          </div>
         </div>
+        <nav className="nav" aria-label="주요 메뉴">
+          {TABS.map(({ key, label, Icon }) => (
+            <a key={key} href={`#${key}`} className="nav-link" aria-current={tab === key ? 'page' : undefined}>
+              <Icon />
+              {label}
+            </a>
+          ))}
+        </nav>
         <div className="account">
-          {me && <span>{me.name}님</span>}
-          <button type="button" className="link-button" onClick={logout}>로그아웃</button>
+          <div>
+            <div className="account-name">{me ? `${me.name}님` : ''}</div>
+            <div className="account-email" title={me?.email}>{me?.email}</div>
+          </div>
+          <button type="button" className="icon-button" onClick={logout} aria-label="로그아웃" title="로그아웃">
+            <LogoutIcon />
+          </button>
         </div>
-      </header>
-      <nav className="tabs">
-        {TABS.map((item) => (
-          <a key={item.key} href={`#${item.key}`} className={`tab ${tab === item.key ? 'active' : ''}`}>
-            {item.label}
-          </a>
-        ))}
-      </nav>
-      <main className="content">
-        {tab === 'register' && (
-          <RegisterPage draft={shownDraft} onDraftChange={(next) => setDraft({ ...next, userId: myId })} />
-        )}
-        {tab === 'list' && <ListPage />}
-        {tab === 'dashboard' && <DashboardPage />}
+      </aside>
+      <main className="main">
+        {/* 화면마다 key를 달리해서, 메뉴를 옮길 때마다 등장 애니메이션이 다시 나오게 한다 */}
+        <div className="page" key={tab}>
+          {tab === 'register' && (
+            <RegisterPage draft={shownDraft} onDraftChange={(next) => setDraft({ ...next, userId: myId })} />
+          )}
+          {tab === 'list' && <ListPage />}
+          {tab === 'dashboard' && <DashboardPage />}
+        </div>
       </main>
     </div>
   )

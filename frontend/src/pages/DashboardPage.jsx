@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { formatDateTime, formatPercent } from '../format.js'
+import { ChevronDownIcon, RefreshIcon } from '../icons.jsx'
 
 // 분석 실행 후 작업이 끝났는지 다시 묻는 간격과, 기다리는 최대 시간
 const POLL_INTERVAL_MS = 1000
@@ -130,69 +131,168 @@ export default function DashboardPage() {
     }
   }
 
+  const now = new Date()
+  const header = (
+    <header className="page-head rise">
+      <div>
+        <div className="eyebrow">{now.getFullYear()}년 {now.getMonth() + 1}월</div>
+        <h1 className="page-title">대시보드</h1>
+      </div>
+      <div className="head-actions">
+        {lastFinishedAt(topicJob, clusterJob) && (
+          <span className="card-meta num">마지막 분석 {formatDateTime(lastFinishedAt(topicJob, clusterJob))}</span>
+        )}
+        <button type="button" className="btn btn-primary" onClick={runAnalysis} disabled={running} aria-busy={running}>
+          <RefreshIcon spinning={running} />
+          {running ? '분석 중…' : topicJob || clusterJob ? '분석 다시 실행' : '분석 실행'}
+        </button>
+      </div>
+    </header>
+  )
+
   if (error) {
-    return <section className="card"><p className="error">{error}</p></section>
+    return <>{header}<p className="message error">{error}</p></>
   }
   if (!stats) {
-    return <section className="card"><p className="muted">불러오는 중...</p></section>
+    return <>{header}<p className="message">불러오는 중...</p></>
   }
 
   // categoryCounts는 건수가 많은 순서로 온다.
-  const max = Math.max(1, ...stats.categoryCounts.map((item) => item.count))
   const top = stats.categoryCounts[0]
+  const clusterResult = clusterJob?.result
 
   return (
     <>
-      <div className="tiles">
-        <div className="tile">
+      {header}
+      {running && <p className="message" role="status">최근 민원으로 토픽과 유사 민원 묶음을 계산하고 있습니다.</p>}
+      {analysisMessage.text && (
+        <p className={`message ${analysisMessage.failed ? 'error' : ''}`} role="status">{analysisMessage.text}</p>
+      )}
+      <section className="tiles" aria-label="요약">
+        <div className="tile rise" style={delay(0)}>
           <div className="tile-label">이번 달 민원</div>
-          <div className="tile-value">{stats.thisMonthCount.toLocaleString()}</div>
+          <div className="tile-value num">{stats.thisMonthCount.toLocaleString()}<span className="tile-unit">건</span></div>
+          <div className="tile-note num">{now.getMonth() + 1}월 1일부터 · 전체 {stats.totalCount.toLocaleString()}건</div>
         </div>
-        <div className="tile">
+        <div className="tile rise" style={delay(70)}>
           <div className="tile-label">분류 완료율</div>
-          <div className="tile-value">{formatPercent(stats.classificationRate)}</div>
+          <div className="tile-value num">{Math.round(stats.classificationRate * 100)}<span className="tile-unit">%</span></div>
+          <div className="track"><div className="fill fill-good" style={{ width: formatPercent(stats.classificationRate), ...delay(300) }} /></div>
+          <div className="tile-note num">{stats.totalCount.toLocaleString()}건 중 {stats.classifiedCount.toLocaleString()}건 분류</div>
         </div>
-        <div className="tile">
+        <div className="tile rise" style={delay(140)}>
           <div className="tile-label">최다 분야</div>
-          <div className="tile-value">{top ? top.category : '-'}</div>
+          <div className={`tile-value ${top && top.category.length > 5 ? 'compact' : ''}`}>{top ? top.category : '-'}</div>
+          <div className="tile-note num">
+            {top ? `${top.count.toLocaleString()}건 · 분류된 민원의 ${formatPercent(top.count / stats.classifiedCount)}` : '아직 분류된 민원이 없습니다'}
+          </div>
         </div>
+        <div className="tile rise" style={delay(210)}>
+          <div className="tile-label">반복 이슈 묶음</div>
+          <div className="tile-value num">{clusterResult ? <>{clusterResult.k}<span className="tile-unit">개</span></> : '-'}</div>
+          <div className="tile-note num">
+            {clusterResult
+              ? `실루엣 ${clusterResult.silhouette.toFixed(2)}${clusterJob.params.k == null ? ' · 자동 선택' : ''}`
+              : '분석을 실행하면 표시됩니다'}
+          </div>
+        </div>
+      </section>
+      <CategorySection counts={stats.categoryCounts} classifiedCount={stats.classifiedCount} />
+      <div className="two-col">
+        <TopicCard job={topicJob} loadError={topicLoadError} />
+        <ClusterCard job={clusterJob} loadError={clusterLoadError} />
       </div>
-      <section className="card">
-        <h3 className="section-title">분야별 민원 건수</h3>
-        {stats.categoryCounts.length === 0 && <p className="muted">아직 분류된 민원이 없습니다.</p>}
-        <div className="bars">
-          {stats.categoryCounts.map((item, index) => (
-            <div className="bar-row" key={item.category} title={`${item.category}: ${item.count}건`}>
-              <span className="bar-label">{item.category}</span>
-              <div className="bar-track">
-                <div className={`bar ${index === 0 ? 'bar-top' : ''}`} style={{ width: `${(item.count / max) * 100}%` }} />
-              </div>
-              <span className="bar-value">{item.count.toLocaleString()}건</span>
-            </div>
-          ))}
-        </div>
-        <p className="muted small">
-          전체 {stats.totalCount.toLocaleString()}건 중 분류 완료 {stats.classifiedCount.toLocaleString()}건
-        </p>
-      </section>
-      <section className="card">
-        <div className="section-head">
-          <h3 className="section-title">주요 토픽 (LDA)</h3>
-          <button type="button" className="secondary" onClick={runAnalysis} disabled={running}>
-            {running ? '분석 중...' : '분석 실행'}
-          </button>
-        </div>
-        <TopicChips job={topicJob} loadError={topicLoadError} />
-        {running && <p className="analysis-message">최근 민원으로 토픽과 유사 민원 묶음을 계산하고 있습니다.</p>}
-        {analysisMessage.text && (
-          <p className={`analysis-message ${analysisMessage.failed ? 'error' : ''}`}>{analysisMessage.text}</p>
-        )}
-      </section>
-      <section className="card">
-        <h3 className="section-title">유사 민원 묶음 (KMeans)</h3>
-        <ClusterBars job={clusterJob} loadError={clusterLoadError} />
-      </section>
     </>
+  )
+}
+
+/** 애니메이션 지연 (styles.css의 --delay) */
+function delay(ms) {
+  return { '--delay': `${ms}ms` }
+}
+
+/** 두 분석 중 더 늦게 끝난 시각. 둘 다 없으면 null */
+function lastFinishedAt(...jobs) {
+  const times = jobs.map((job) => job?.finishedAt).filter(Boolean).sort()
+  return times.length ? times[times.length - 1] : null
+}
+
+// 분야별 막대는 처음에 상위 몇 개만 보여 주고, 요약 카드는 분야가 충분히 많을 때만 보여 준다
+// (분야가 3개 이하면 '상위 3개 분야 = 100%'라 의미가 없다).
+const RANK_PREVIEW = 8
+const SUMMARY_MIN_CATEGORIES = 4
+const FEW_LIMIT = 5
+
+function CategorySection({ counts, classifiedCount }) {
+  const [expanded, setExpanded] = useState(false)
+  const max = Math.max(1, ...counts.map((item) => item.count))
+  const shown = expanded ? counts : counts.slice(0, RANK_PREVIEW)
+  const share = (count) => (classifiedCount ? count / classifiedCount : 0)
+  const top3 = counts.slice(0, 3)
+  const top3Count = top3.reduce((sum, item) => sum + item.count, 0)
+  const few = counts.filter((item) => item.count <= FEW_LIMIT)
+  const showSummary = counts.length >= SUMMARY_MIN_CATEGORIES
+
+  return (
+    <section className="card rise" style={delay(260)}>
+      <div className="card-head">
+        <h2 className="card-title">분야별 민원</h2>
+        <span className="card-meta num">BiLSTM 분류 · 분야 {counts.length}개 · 분류된 민원 {classifiedCount.toLocaleString()}건</span>
+      </div>
+      {counts.length === 0 ? (
+        <p className="card-foot">아직 분류된 민원이 없습니다.</p>
+      ) : (
+        <div className="cat-layout">
+          {showSummary && (
+            <div className="cat-summary">
+              <div className="summary-box accent">
+                <div className="summary-label">상위 3개 분야가 차지하는 비율</div>
+                <div className="summary-value num">{formatPercent(share(top3Count))}</div>
+                <div className="track"><div className="fill" style={{ width: formatPercent(share(top3Count)), ...delay(420) }} /></div>
+                <div className="summary-text num">{top3.map((item) => item.category).join(' · ')} · {top3Count.toLocaleString()}건</div>
+              </div>
+              {few.length > 0 && (
+                <div className="summary-box">
+                  <div className="summary-label">{FEW_LIMIT}건 이하인 분야</div>
+                  <div className="summary-value num">{few.length}<span className="tile-unit">개</span></div>
+                  <div className="chip-row">
+                    {few.map((item) => (
+                      <span key={item.category} className="pill pill-outline num">{item.category} {item.count}</span>
+                    ))}
+                  </div>
+                  <div className="summary-note">건수가 적은 분야입니다. 분류가 맞는지 민원 목록에서 확인해 보세요.</div>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="cat-ranks">
+            <ol className="rank-list">
+              {shown.map((item, index) => (
+                <li key={item.category} className="rank-row fade-in" style={delay(380 + (index % RANK_PREVIEW) * 45)}
+                    title={`${item.category}: ${item.count.toLocaleString()}건`}>
+                  <span className={`rank-badge num ${index < 3 ? 'top' : ''}`}>{index + 1}</span>
+                  <span className="rank-name">{item.category}</span>
+                  <div className="track">
+                    <div className="fill" style={{
+                      width: `${Math.max((item.count / max) * 100, item.count ? 1.5 : 0)}%`,
+                      ...delay(440 + (index % RANK_PREVIEW) * 45),
+                    }} />
+                  </div>
+                  <span className="rank-count num">{item.count.toLocaleString()}건</span>
+                  <span className="rank-share num">{formatPercent(share(item.count))}</span>
+                </li>
+              ))}
+            </ol>
+            {counts.length > RANK_PREVIEW && (
+              <button type="button" className="btn btn-ghost more-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                {expanded ? `상위 ${RANK_PREVIEW}개만 보기` : `나머지 ${counts.length - RANK_PREVIEW}개 분야 보기`}
+                <ChevronDownIcon />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -202,79 +302,104 @@ export default function DashboardPage() {
  */
 function LoadError({ message, hasPrevious }) {
   return (
-    <p className="analysis-message error">
+    <p className="message error" style={{ marginTop: 12 }}>
       {hasPrevious ? '최근 분석 결과를 다시 불러오지 못해 이전 결과를 보여 줍니다. ' : '분석 결과를 불러오지 못했습니다. '}
       {message}
     </p>
   )
 }
 
-function TopicChips({ job, loadError }) {
+/** 분석 결과가 아직 없거나 불러오는 중일 때의 문장. 보여 줄 결과가 있으면 null */
+function pendingText(job, loadError, emptyText) {
   if (!job && loadError) {
     // 결과가 있는지 모르므로 '불러오는 중'이나 '결과 없음' 대신 이유만 보여 준다
     return <LoadError message={loadError} hasPrevious={false} />
   }
   if (job === undefined) {
-    return <p className="muted">불러오는 중...</p>
+    return <p className="card-foot">불러오는 중...</p>
   }
   if (job === null) {
-    return <p className="muted">아직 분석 결과가 없습니다. 분석 실행을 누르면 최근 민원으로 토픽을 뽑습니다.</p>
+    return <p className="card-foot">{emptyText}</p>
   }
+  return null
+}
+
+function TopicCard({ job, loadError }) {
+  const pending = pendingText(job, loadError, '아직 분석 결과가 없습니다. 분석 실행을 누르면 최근 민원으로 토픽을 뽑습니다.')
   // complaintCount는 분석에 보낸 민원 수, documents는 그중 단어가 남아 실제로 분석된 민원 수다.
-  // 칩의 건수를 더하면 documents가 된다.
-  const { topics, complaintCount, documents } = job.result
+  // 토픽 건수를 더하면 documents가 된다.
+  const result = pending ? null : job.result
+  const topics = result ? [...result.topics].sort((a, b) => b.count - a.count) : []
+  const max = Math.max(1, ...topics.map((topic) => topic.count))
   return (
-    <>
-      <div className="chips">
-        {/* 토픽마다 비중이 큰 단어 두 개를 이름처럼 보여 주고, 나머지 단어는 마우스를 올리면 보인다. */}
-        {topics.map((topic) => (
-          <span className="chip" key={topic.topic} title={`${topic.keywords.join(', ')} (민원 ${topic.count}건)`}>
-            {topic.keywords.slice(0, 2).join('·')}
-            <span className="chip-count">{topic.count}건</span>
-          </span>
-        ))}
+    <section className="card rise" style={delay(360)}>
+      <div className="card-head">
+        <h2 className="card-title">주요 토픽 <small>LDA</small></h2>
+        {result && (
+          <span className="card-meta num">민원 {result.complaintCount.toLocaleString()}건 중 {result.documents.toLocaleString()}건 분석</span>
+        )}
       </div>
-      <p className="muted small">
-        민원 {complaintCount.toLocaleString()}건 중 {documents.toLocaleString()}건을 {formatDateTime(job.finishedAt)}에 분석
-        {' '}· 건수는 그 토픽의 비중이 가장 큰 민원 수
-      </p>
-      {loadError && <LoadError message={loadError} hasPrevious />}
-    </>
+      {pending ?? (
+        <>
+          <ol className="topic-list">
+            {/* 토픽마다 비중이 큰 단어 두 개를 이름처럼 보여 주고, 다음 단어들을 아래에 적는다. */}
+            {topics.map((topic, index) => (
+              <li className="topic-row" key={topic.topic} title={topic.keywords.join(', ')}>
+                <span className="topic-rank num">{String(index + 1).padStart(2, '0')}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="topic-name">{topic.keywords.slice(0, 2).join(' · ')}</div>
+                  <div className="topic-rest">{topic.keywords.slice(2, 5).join(', ')}</div>
+                </div>
+                <div className="bar-with-value">
+                  <div className="track"><div className="fill" style={{ width: `${(topic.count / max) * 100}%`, ...delay(560 + index * 60) }} /></div>
+                  <span className="value num">{topic.count}건</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="card-foot num">{formatDateTime(job.finishedAt)} 분석 · 건수는 그 토픽의 비중이 가장 큰 민원 수</p>
+        </>
+      )}
+      {job && loadError && <LoadError message={loadError} hasPrevious />}
+    </section>
   )
 }
 
-function ClusterBars({ job, loadError }) {
-  if (!job && loadError) {
-    return <LoadError message={loadError} hasPrevious={false} />
-  }
-  if (job === undefined) {
-    return <p className="muted">불러오는 중...</p>
-  }
-  if (job === null) {
-    return <p className="muted">아직 분석 결과가 없습니다. 주요 토픽의 분석 실행을 누르면 함께 계산합니다.</p>
-  }
+function ClusterCard({ job, loadError }) {
+  const pending = pendingText(job, loadError, '아직 분석 결과가 없습니다. 분석 실행을 누르면 토픽과 함께 계산합니다.')
   // documents는 다른 민원과 겹치는 단어가 있어 묶음에 든 민원 수다. 막대의 건수를 더하면 documents가 된다.
-  const { clusters, k, silhouette, complaintCount, documents } = job.result
+  const result = pending ? null : job.result
+  const clusters = result ? [...result.clusters].sort((a, b) => b.count - a.count) : []
   const max = Math.max(1, ...clusters.map((cluster) => cluster.count))
   return (
-    <>
-      <div className="bars bars-wide">
-        {clusters.map((cluster) => (
-          <div className="bar-row" key={cluster.cluster} title={cluster.keywords.join(', ')}>
-            <span className="bar-label">{cluster.keywords.slice(0, 3).join(' · ')}</span>
-            <div className="bar-track">
-              <div className="bar" style={{ width: `${(cluster.count / max) * 100}%` }} />
-            </div>
-            <span className="bar-value">{cluster.count.toLocaleString()}건</span>
-          </div>
-        ))}
+    <section className="card rise" style={delay(440)}>
+      <div className="card-head">
+        <h2 className="card-title">유사 민원 묶음 <small>KMeans</small></h2>
+        {result && (
+          <span className="card-meta num">{result.documents.toLocaleString()}건 · {result.k}개 묶음</span>
+        )}
       </div>
-      <p className="muted small">
-        민원 {complaintCount.toLocaleString()}건 중 {documents.toLocaleString()}건을 {k}개 묶음으로 나눔{job.params.k == null ? ' (실루엣 점수로 자동 선택)' : ''}
-        {' '}· 실루엣 계수 {silhouette.toFixed(2)} · {formatDateTime(job.finishedAt)} 분석.
-        {' '}민원 목록의 상세에서 같은 묶음의 비슷한 민원을 볼 수 있습니다.
-      </p>
-      {loadError && <LoadError message={loadError} hasPrevious />}
-    </>
+      {pending ?? (
+        <>
+          <div className="cluster-list">
+            {clusters.map((cluster, index) => (
+              <div className="cluster-row" key={cluster.cluster} title={cluster.keywords.join(', ')}>
+                <span className="cluster-label">{cluster.keywords.slice(0, 3).join(' · ')}</span>
+                <div className="track">
+                  <div className="fill fill-cluster" style={{ width: `${(cluster.count / max) * 100}%`, ...delay(640 + index * 50) }} />
+                </div>
+                <span className="cluster-count num">{cluster.count.toLocaleString()}건</span>
+              </div>
+            ))}
+          </div>
+          <p className="card-foot num">
+            민원 {result.complaintCount.toLocaleString()}건 중 {result.documents.toLocaleString()}건을 {result.k}개 묶음으로 나눔
+            {job.params.k == null ? ' (실루엣 점수로 자동 선택)' : ''} · 실루엣 계수 {result.silhouette.toFixed(2)}
+            {' '}· {formatDateTime(job.finishedAt)} 분석. 같은 묶음의 비슷한 민원은 <a href="#list">민원 목록</a>의 상세에서 볼 수 있습니다.
+          </p>
+        </>
+      )}
+      {job && loadError && <LoadError message={loadError} hasPrevious />}
+    </section>
   )
 }
